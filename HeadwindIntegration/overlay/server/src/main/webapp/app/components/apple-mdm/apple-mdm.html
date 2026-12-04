@@ -19,6 +19,16 @@
     <div class="alert alert-success" ng-if="apple.notice && !(apple.isSimulator() && apple.tab === 'commands')"
          role="status">{{ apple.notice }}</div>
 
+    <div class="apple-permission-alert" role="alert" ng-repeat="row in apple.permissionAlerts track by row.id">
+        <span class="glyphicon glyphicon-exclamation-sign" aria-hidden="true"></span>
+        <div>
+            <strong>Lockdown Mode disconnected on {{ row.label }}</strong>
+            <p>Screen Time access was turned off. The user can reconnect by opening Velox MDM and allowing access again.</p>
+        </div>
+        <button ng-if="apple.device.deviceID !== row.id" type="button" class="btn btn-default btn-sm"
+                ng-click="apple.select(row)" ng-disabled="apple.busy">View device</button>
+    </div>
+
     <div class="apple-layout" aria-busy="{{ apple.busy }}">
         <aside class="apple-panel apple-fleet" aria-label="Apple fleet">
             <h2 class="apple-fleet-heading">Devices</h2>
@@ -37,6 +47,7 @@
                                     <span class="apple-fleet-device">
                                         <strong>{{ row.label }}</strong>
                                         <small ng-if="row.model || row.osVersion">{{ row.model }}<span ng-if="row.model && row.osVersion"> · </span>{{ row.osVersion }}</small>
+                                        <small class="apple-permission-label" ng-if="row.workFocusPermissionLostAt">Lockdown Mode disconnected</small>
                                     </span>
                                 </button>
                             </li>
@@ -202,11 +213,11 @@
                             </span>
                             <span ng-switch-when="canceled">The iPhone canceled the pending request.</span>
                         </p>
-                        <p ng-if="!apple.device.workFocusDemo.optedIn">Open Velox on the test device and complete work app access setup.</p>
+                        <p ng-if="!apple.device.workFocusDemo.optedIn && !apple.screenTimeAccessLost()">Open Velox on the test device and complete work app access setup.</p>
                         <p ng-if="apple.device.workFocusDemo.consoleApps && apple.device.workFocusDemo.ready">Headwind chooses the apps available in Lockdown Mode.</p>
                         <p ng-if="apple.device.workFocusDemo.consoleApps && !apple.device.workFocusDemo.ready">Assign 1 to 50 work apps to use Lockdown Mode.</p>
                         <p ng-if="apple.device.workFocusDemo.optedIn && !apple.device.workFocusDemo.consoleApps && !apple.device.workFocusDemo.ready">Confirm the published work apps on the iPhone.</p>
-                        <div class="apple-app-buttons" ng-if="apple.device.workFocusDemo.optedIn">
+                        <div class="apple-app-buttons" ng-if="apple.device.workFocusDemo.optedIn && !apple.screenTimeAccessLost()">
                             <button class="btn btn-primary btn-sm" type="button" ng-click="apple.setWorkFocusDemo(true)"
                                     ng-disabled="apple.busy || !apple.device.workFocusDemo.ready || (apple.device.workFocusDemo.state === 'queued' && apple.device.workFocusDemo.enabled)">Turn on Lockdown Mode</button>
                             <button class="btn btn-default btn-sm" type="button" ng-click="apple.setWorkFocusDemo(false)"

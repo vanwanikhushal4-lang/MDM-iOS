@@ -31,12 +31,14 @@ test('Work Focus demo isolates devices, requires consent and the assigned app li
         model: 'iPhone', osVersion: '27.2', appVersion: '1', workFocus,
       }, agent)).data;
       assert.equal((await publish(apps)).status, 200);
-      return { publish, details, send, checkIn };
+      return { id, publish, details, send, checkIn };
     }
 
     const first = await testPhone('First demo iPhone');
     const second = await testPhone('Second demo iPhone');
     assert.equal((await first.send(true)).status, 409);
+    await second.checkIn({ state: 'permissionRequired' });
+    assert.equal((await second.details()).workFocusDemo.permissionLostAt, null);
 
     const consent = randomUUID();
     const revision = (await first.details()).workAppRevision;
@@ -122,6 +124,31 @@ test('Work Focus demo isolates devices, requires consent and the assigned app li
     await first.checkIn({ ...consoleReport, appliedCommandID: offAfterChange.id });
     assert.equal((await first.details()).workFocusDemo.state, 'acknowledged');
     assert.equal((await first.send(true)).status, 409);
+
+    assert.equal((await first.publish(notes)).status, 200);
+    assert.equal((await first.send(true)).status, 202);
+    await first.checkIn({ state: 'permissionRequired' });
+    const disconnected = (await first.details()).workFocusDemo;
+    assert.ok(disconnected.permissionLostAt);
+    assert.equal(disconnected.optedIn, false);
+    assert.equal(disconnected.state, 'canceled');
+    assert.equal((await first.send(true)).status, 409);
+    assert.equal((await first.send(false)).status, 409);
+
+    const fleet = async () => (await api('GET', '/api/admin/devices', null, admin)).data;
+    const fleetWarning = (await fleet()).find(row => row.id === first.id);
+    assert.equal(fleetWarning.phase, 'enrolled');
+    assert.equal(fleetWarning.workFocusPermissionLostAt, disconnected.permissionLostAt);
+    assert.equal((await fleet()).find(row => row.id === second.id).workFocusPermissionLostAt, undefined);
+
+    await first.checkIn({ ...consoleReport, fromNotification: true });
+    await first.checkIn({ state: 'off' });
+    assert.equal((await first.details()).workFocusDemo.permissionLostAt, disconnected.permissionLostAt);
+    await first.checkIn({ ...consoleReport, demoConsent: randomUUID() });
+    await first.checkIn({ ...consoleReport, fromNotification: true });
+    assert.equal((await first.details()).workFocusDemo.permissionLostAt, null);
+    assert.equal((await fleet()).find(row => row.id === first.id).workFocusPermissionLostAt, undefined);
+    assert.equal((await first.send(true)).status, 202);
 
     config.workFocusDemo = false;
     assert.equal((await second.checkIn(on)).workFocusDemoAvailable, undefined);

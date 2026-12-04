@@ -15,6 +15,7 @@ struct WorkFocusReport: Encodable, Sendable {
     var focusAlerts: Bool? = nil
     var notificationConfirmed: Bool? = nil
     var consoleApps: Bool? = nil
+    var fromNotification: Bool? = nil
 }
 
 struct WorkFocusCommand: Codable, Sendable {
@@ -30,6 +31,7 @@ enum WorkFocusSettings {
     static let confirmationKey = "work-focus-confirmed-revision"
     static let demoConsentKey = "work-focus-demo-consent"
     static let demoDeviceKey = "work-focus-demo-device"
+    private static let permissionLostKey = "work-focus-permission-lost"
     static let maximum = 50
     static let store = ManagedSettingsStore(named: .init("velox-work-focus"))
     static var appPushToken: String?
@@ -43,7 +45,34 @@ enum WorkFocusSettings {
         return authorization == .approved
     }
 
+    static var hasConsoleConsent: Bool { UserDefaults.standard.string(forKey: demoConsentKey) != nil }
+
+    static var permissionMissing: Bool {
+        if !approved || UserDefaults.standard.bool(forKey: permissionLostKey) { return true }
 #if VELOX_WORK_FOCUS_NOTICE
+        if hasConsoleConsent, !dataAccess, FocusNotificationVault.read()?.installedApps != nil { return true }
+#endif
+        return false
+    }
+
+    static func recordPermissionLoss(confirmed: Bool = false) -> Bool {
+        guard hasConsoleConsent, confirmed || permissionMissing else { return false }
+        revokeDemoControl()
+        UserDefaults.standard.set(true, forKey: permissionLostKey)
+        return true
+    }
+
+#if VELOX_WORK_FOCUS_NOTICE
+    static func permissionDeniedBySystem() async -> Bool {
+        guard #available(iOS 26.4, *), consoleAppSnapshot != nil else { return false }
+        do {
+            _ = try await FamilyActivityData.shared.installedApplications
+        } catch FamilyControlsError.unauthorized {
+            return true
+        } catch { }
+        return false
+    }
+
     static var dataAccess: Bool {
         if #available(iOS 26.4, *) {
             return AuthorizationCenter.shared.authorizationStatus == .approvedWithDataAccess
@@ -77,6 +106,7 @@ enum WorkFocusSettings {
         store.clearAllSettings()
         UserDefaults.standard.set(deviceID, forKey: demoDeviceKey)
         UserDefaults.standard.set(consent, forKey: demoConsentKey)
+        UserDefaults.standard.removeObject(forKey: permissionLostKey)
         return true
     }
 
@@ -130,7 +160,7 @@ enum WorkFocusSettings {
     }
 
     static func report(commandID: String? = nil) -> WorkFocusReport {
-        guard approved else { return .init(state: .permissionRequired) }
+        guard !permissionMissing else { return .init(state: .permissionRequired) }
         let consent = UserDefaults.standard.string(forKey: demoConsentKey)
 #if VELOX_WORK_FOCUS_NOTICE
         if let snapshot = consoleAppSnapshot {
@@ -161,11 +191,12 @@ enum WorkFocusSettings {
     static func prepareNotifications(session: Session, alertsAllowed: Bool) -> Bool {
         let defaults = UserDefaults.standard
         if let snapshot = FocusNotificationVault.read(), snapshot.installedApps != nil {
-            guard dataAccess, snapshot.session == session, snapshot.consent == defaults.string(forKey: demoConsentKey) else {
+            guard snapshot.session == session, snapshot.consent == defaults.string(forKey: demoConsentKey) else {
                 revokeDemoControl()
                 FocusNotificationVault.clear()
                 return false
             }
+            if recordPermissionLoss() { return false }
             return alertsAllowed
         }
         guard alertsAllowed, approved, let deviceID = defaults.string(forKey: demoDeviceKey),
@@ -183,6 +214,7 @@ enum WorkFocusSettings {
 
     static func revokeDemoControl() {
         let defaults = UserDefaults.standard
+        defaults.removeObject(forKey: permissionLostKey)
         guard defaults.string(forKey: demoConsentKey) != nil else { return }
 #if VELOX_WORK_FOCUS_NOTICE
         FocusNotificationVault.clear()

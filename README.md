@@ -177,6 +177,8 @@ For the personal-device POC, set `VELOX_WORK_FOCUS_DEMO=1` on the staging servic
 
 Screen Time applies to eligible apps. The user can withdraw Screen Time access for Velox in iOS Settings. The app keeps the installed-app mapping on the device. The notification extension checks the current command and reports the result to Headwind in the background. When alerts are disabled, silent push is still available and iOS may defer it. [Apple’s Screen Time authorization](https://developer.apple.com/videos/play/wwdc2022/110336/)
 
+When the device reports that Screen Time access was lost, **Apple devices** shows a red Lockdown Mode alert and cancels any pending Lockdown Mode request. The Apple MDM enrollment stays active. If iOS suspends Velox, Headwind shows the alert after Velox next checks in. Open Velox and finish work app setup again to clear the alert.
+
 The console-selected app list requires iOS or iPadOS 26.4 or later. Apple limits customer installations using this API to eligible EU devices and Apple Accounts. [Apple’s FamilyActivityData requirements](https://developer.apple.com/documentation/familycontrols/familyactivitydata)
 
 Run `npm test` from [Server](Server) for HTTPS enrollment and MDM-protocol tests using generated certificates and simulated Apple Business and APNs responses. The tests exercise manual and automated profile issuance, Apple Business session rotation, managed agent provisioning, mutually authenticated commands, signed-in agent messaging, declarative synchronization, and retirement.

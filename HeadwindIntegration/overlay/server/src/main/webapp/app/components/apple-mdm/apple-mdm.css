@@ -31,6 +31,19 @@
 .apple-mdm h3 { font-size: 17px; font-weight: 600; margin: 18px 0 10px; }
 .apple-heading, .apple-device-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; }
 .apple-heading { margin-bottom: 16px; }
+.apple-permission-alert {
+    display: flex; flex-wrap: wrap; gap: 10px 12px; align-items: flex-start; margin-bottom: 12px; padding: 14px;
+    border: 1px solid color-mix(in srgb, var(--apple-negative) 40%, var(--apple-edge));
+    border-radius: 12px; color: var(--apple-negative);
+    background: color-mix(in srgb, var(--apple-negative) 8%, var(--apple-surface));
+}
+.apple-permission-alert > .glyphicon { margin-top: 3px; }
+.apple-permission-alert > div { flex: 1 1 200px; }
+.apple-permission-alert p { color: var(--apple-ink); margin: 3px 0 0; }
+.apple-mdm .apple-fleet-device .apple-permission-label { color: var(--apple-negative); }
+@media (prefers-reduced-motion: no-preference) {
+    .apple-permission-alert, .apple-permission-label { animation: apple-appear 300ms cubic-bezier(.16,1,.3,1) both; }
+}
 .apple-layout { display: grid; grid-template-columns: clamp(172px, 24%, 248px) minmax(0, 1fr); gap: 16px; align-items: start; }
 .apple-panel { padding: 16px; border: 1px solid var(--apple-edge); border-radius: 16px; background: var(--apple-surface); }
 .apple-inline { display: flex; gap: 8px; }

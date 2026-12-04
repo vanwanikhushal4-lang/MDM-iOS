@@ -30,9 +30,11 @@
         var selection = 0;
         var closed = false;
         var fleetPollTimer;
+        var permissionPollTimer;
         vm.consoleReady = true;
         vm.tab = 'overview';
         vm.devices = [];
+        vm.permissionAlerts = [];
         vm.form = {};
         vm.commandGroup = 'Device';
         vm.activityFilter = 'all';
@@ -317,8 +319,27 @@
         }
 
         function refresh() {
-            return api('GET', 'devices').then(function (items) { vm.devices = items; });
+            return api('GET', 'devices').then(function (items) {
+                vm.devices = items;
+                vm.permissionAlerts = items.filter(function (item) { return item.workFocusPermissionLostAt; });
+            });
         }
+
+        function pollPermissionAlerts() {
+            if (closed) return;
+            permissionPollTimer = $timeout(function () {
+                if (closed) return;
+                if (vm.busy || $document[0].hidden) return pollPermissionAlerts();
+                return refresh().catch(angular.noop).finally(pollPermissionAlerts);
+            }, 4000);
+        }
+
+        vm.screenTimeAccessLost = function () {
+            if (!vm.device) return false;
+            var row = vm.devices.find(function (item) { return item.id === vm.device.deviceID; });
+            return Boolean(row ? row.workFocusPermissionLostAt :
+                vm.device.workFocusDemo && vm.device.workFocusDemo.permissionLostAt);
+        };
 
         vm.visibleDevices = function (group) {
             var query = (vm.deviceSearch || '').trim().toLowerCase();
@@ -767,6 +788,7 @@
             return run(function () { return show(vm.device.deviceID, false); });
         };
         vm.workFocusLabel = function () {
+            if (vm.screenTimeAccessLost()) return 'Lockdown Mode disconnected';
             var focus = vm.device.workFocus;
             if (!focus) return 'Waiting for an iPhone report';
             if (focus.state === 'permissionRequired') return 'Screen Time permission needed';
@@ -795,6 +817,9 @@
                 return vm.device.deviceID;
             }
             if (vm.tab === 'work-apps' && vm.device.enrollment === 'enrolled') return vm.device.deviceID;
+            if (vm.device.workFocusDemo && (vm.device.workFocusDemo.optedIn || vm.screenTimeAccessLost())) {
+                return vm.device.deviceID;
+            }
             if (vm.tab === 'apps' && ((vm.appRows || []).some(function (app) { return app.managementQueued || app.awaitingConsent; }) ||
                 vm.checkingManagedApps() ||
                 (vm.device.workAppSettings || []).some(function (setting) {
@@ -1223,6 +1248,7 @@
                 vm.agentOnly = status.agentOnly === true;
                 return refresh();
             }).then(function () {
+                if (!vm.agentOnly) pollPermissionAlerts();
                 var device = vm.devices.find(function (row) { return row.id === selectedDevice; }) ||
                     vm.devices.find(function (row) { return row.phase === 'enrolled' || row.phase === 'paired'; }) ||
                     vm.devices.find(function (row) { return row.phase === 'pending'; });
@@ -1237,6 +1263,7 @@
         $scope.$on('$destroy', function () {
             closed = true;
             stopFleetPolling();
+            if (permissionPollTimer) $timeout.cancel(permissionPollTimer);
         });
     });
 }());

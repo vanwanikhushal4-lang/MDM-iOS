@@ -14,6 +14,7 @@ final class AgentModel {
     private(set) var installRequests: Set<String> = []
 #if VELOX_WORK_FOCUS
     private(set) var workFocusDemoUpdate = 0
+    private(set) var workFocusPermissionLossCount = 0
 #endif
     private var managedSession = false
     private var updateSequence = 0
@@ -104,6 +105,11 @@ final class AgentModel {
             let notices = await UNUserNotificationCenter.current().notificationSettings()
             try Task.checkCancellation()
             guard self.session == session else { return }
+#endif
+#if VELOX_WORK_FOCUS
+            noteWorkFocusPermissionLoss()
+#endif
+#if VELOX_WORK_FOCUS_NOTICE
             WorkFocusSettings.focusAlerts = WorkFocusSettings.prepareNotifications(session: session,
                 alertsAllowed: notices.authorizationStatus == .authorized && notices.alertSetting == .enabled)
 #endif
@@ -114,11 +120,13 @@ final class AgentModel {
             status = next
             error = nil
 #if VELOX_WORK_FOCUS
-            if next.workFocusDemoAvailable != true || !WorkFocusSettings.approved {
-                if UserDefaults.standard.string(forKey: WorkFocusSettings.demoConsentKey) != nil {
+            if next.workFocusDemoAvailable != true {
+                if WorkFocusSettings.hasConsoleConsent {
                     WorkFocusSettings.revokeDemoControl()
                     workFocusDemoUpdate += 1
                 }
+            } else if WorkFocusSettings.permissionMissing {
+                noteWorkFocusPermissionLoss()
             } else {
 #if VELOX_WORK_FOCUS_NOTICE
                 let usesConsoleApps = WorkFocusSettings.consoleAppSnapshot != nil
@@ -154,6 +162,16 @@ final class AgentModel {
             if showError || status == nil { self.error = error.localizedDescription }
         }
     }
+
+#if VELOX_WORK_FOCUS
+    @discardableResult
+    func noteWorkFocusPermissionLoss(confirmed: Bool = false) -> Bool {
+        guard WorkFocusSettings.recordPermissionLoss(confirmed: confirmed) else { return false }
+        workFocusPermissionLossCount += 1
+        workFocusDemoUpdate += 1
+        return true
+    }
+#endif
 
     func syncWhileActive() async {
 #if VELOX_WORK_FOCUS_NOTICE

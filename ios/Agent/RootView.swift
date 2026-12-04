@@ -8,6 +8,11 @@ struct RootView: View {
     @Environment(\.scenePhase) private var scene
     @State private var managementOffer: ManagementPermissionOffer?
     @State private var offeredManagementSetupFor: String?
+
+    private var managementSetupKey: String? {
+        guard scene == .active, let deviceID = model.managementSetupDeviceID else { return nil }
+        return "\(deviceID):\(model.workFocusPermissionLossCount)"
+    }
 #endif
 
     var body: some View {
@@ -27,12 +32,12 @@ struct RootView: View {
         .animation(reduced ? nil : .spring(response: 0.48, dampingFraction: 0.85),
                    value: model.status?.isConnected == true)
 #if VELOX_WORK_FOCUS_NOTICE
-        .task(id: scene == .active ? model.managementSetupDeviceID : nil) {
-            guard scene == .active, let deviceID = model.managementSetupDeviceID,
-                  offeredManagementSetupFor != deviceID else { return }
+        .task(id: managementSetupKey) {
+            guard let key = managementSetupKey, let deviceID = model.managementSetupDeviceID,
+                  offeredManagementSetupFor != key else { return }
             let offer = await ManagementPermissionOffer.pending(for: deviceID)
-            guard !Task.isCancelled, model.managementSetupDeviceID == deviceID, let offer else { return }
-            offeredManagementSetupFor = deviceID
+            guard !Task.isCancelled, managementSetupKey == key, let offer else { return }
+            offeredManagementSetupFor = key
             managementOffer = offer
         }
         .onChange(of: model.managementSetupDeviceID) { _, deviceID in

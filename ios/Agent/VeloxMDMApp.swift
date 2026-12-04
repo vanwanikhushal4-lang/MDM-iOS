@@ -6,6 +6,8 @@ import UIKit
 @MainActor
 final class WorkFocusPushDelegate: NSObject, UIApplicationDelegate {
     let model = AgentModel()
+    private var permissionCheck: Task<Void, Never>?
+    private var backgroundCheck = UIBackgroundTaskIdentifier.invalid
 
     func application(_ application: UIApplication,
                      didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
@@ -27,6 +29,44 @@ final class WorkFocusPushDelegate: NSObject, UIApplicationDelegate {
         await model.refresh(showError: false, showProgress: false)
         return model.workFocusDemoUpdate == update ? .noData : .newData
     }
+
+    func watchPermissionWhileBackgrounded() {
+        let application = UIApplication.shared
+        guard WorkFocusSettings.hasConsoleConsent, permissionCheck == nil else { return }
+        backgroundCheck = application.beginBackgroundTask(withName: "Report Screen Time access") { [weak self] in
+            Task { @MainActor in self?.finishPermissionCheck(application) }
+        }
+        guard backgroundCheck != .invalid else { return }
+        permissionCheck = Task {
+            defer { finishPermissionCheck(application) }
+            for attempt in 0..<20 {
+                guard !Task.isCancelled, application.applicationState == .background else { return }
+                if WorkFocusSettings.permissionMissing {
+                    await model.refresh(showError: false, showProgress: false)
+                    return
+                }
+#if VELOX_WORK_FOCUS_NOTICE
+                if attempt.isMultiple(of: 4), await WorkFocusSettings.permissionDeniedBySystem(),
+                   !Task.isCancelled, model.noteWorkFocusPermissionLoss(confirmed: true) {
+                    await model.refresh(showError: false, showProgress: false)
+                    return
+                }
+#endif
+                do {
+                    try await Task.sleep(for: .seconds(1))
+                } catch { return }
+            }
+        }
+    }
+
+    private func finishPermissionCheck(_ application: UIApplication) {
+        permissionCheck?.cancel()
+        permissionCheck = nil
+        if backgroundCheck != .invalid {
+            application.endBackgroundTask(backgroundCheck)
+            backgroundCheck = .invalid
+        }
+    }
 }
 #endif
 
@@ -43,6 +83,11 @@ struct VeloxMDMApp: App {
     var body: some Scene {
         WindowGroup {
             RootView(model: model)
+#if VELOX_WORK_FOCUS
+                .onChange(of: scene) { _, phase in
+                    if phase == .background { pushDelegate.watchPermissionWhileBackgrounded() }
+                }
+#endif
                 .task(id: scene) {
                     guard scene == .active else { return }
                     await model.syncWhileActive()

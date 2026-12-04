@@ -20,6 +20,7 @@ const workAppsConfiguration = 'velox.work-apps.configuration';
 const workAppsActivation = 'velox.work-apps.activation';
 const workFocusStates = new Set(['active', 'off', 'permissionRequired']);
 const workFocusUUID = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/;
+const focusPermissionProbeInterval = 30 * 60_000;
 const appPushTokenPattern = /^(?:[a-f0-9]{2}){8,256}$/;
 const maxBody = 768 * 1024;
 const chromeBundle = 'com.google.chrome.ios';
@@ -163,6 +164,7 @@ export function createService(config) {
   const wakeWorkFocus = config.wakeWorkFocus ?? (config.workFocusAPNs &&
     ((token, alerts) => sendWorkFocusWake(config.workFocusAPNs, token, veloxAppID, alerts)));
   const focusAlertRetries = new Map();
+  const focusPermissionProbes = new Map();
   let sending = false;
 
   function isSimulator(udid, inventory = {}) {
@@ -368,6 +370,7 @@ export function createService(config) {
     requireValue(config.workFocusDemo === true && !agentOnly, 'The Lockdown Mode demo is disabled.', 409);
     requireValue(typeof enabled === 'boolean', 'Choose whether Lockdown Mode is on.');
     const report = json(device.reported, {}).workFocus;
+    requireValue(!report?.permissionLostAt, 'Screen Time access was lost. Reconnect app control from Velox on this device.', 409);
     requireValue(report?.demoConsent && report.state !== 'permissionRequired', 'Allow console control on the test iPhone first.', 409);
     const assignment = workAppAssignment.get(device.id);
     const apps = json(assignment?.apps, []);
@@ -409,6 +412,27 @@ export function createService(config) {
     } catch {
       console.warn('Lockdown Mode notification could not reach APNs.');
     }
+  }
+
+  async function probeFocusPermissions() {
+    if (!config.workFocusDemo || !wakeWorkFocus) return;
+    const time = Date.now();
+    const stale = new Date(time - focusPermissionProbeInterval).toISOString();
+    const candidates = db.prepare(`SELECT id, json_extract(reported, '$.workFocus.appPushToken') AS token
+      FROM devices WHERE phase = 'enrolled' AND last_agent <= ?
+      AND json_extract(reported, '$.workFocus.demoConsent') IS NOT NULL
+      AND json_extract(reported, '$.workFocus.appPushToken') IS NOT NULL`).all(stale);
+    for (const [id, lastProbe] of focusPermissionProbes) {
+      if (time - lastProbe >= focusPermissionProbeInterval) focusPermissionProbes.delete(id);
+    }
+    await Promise.all(candidates.filter(({ id }) => !focusPermissionProbes.has(id)).map(async ({ id, token }) => {
+      focusPermissionProbes.set(id, time);
+      try {
+        await wakeWorkFocus(store.unseal(token), false);
+      } catch {
+        console.warn('Could not send a Lockdown Mode permission check.');
+      }
+    }));
   }
 
   function publicStatus(device, internal = false) {
@@ -464,6 +488,7 @@ export function createService(config) {
       workApps, assignedWorkApps: assignedApps, workAppRevision,
       ...(focusDemoAvailable && internal ? { workFocusDemo: {
         optedIn: Boolean(focusConsent),
+        permissionLostAt: agentReport.workFocus?.permissionLostAt ?? null,
         ready: Boolean(focusConsent && focusAppsReady(agentReport.workFocus, workAppRevision, assignedApps)),
         consoleApps: Boolean(focusConsent && agentReport.workFocus.consoleApps),
         backgroundPushReady: Boolean(wakeWorkFocus && focusConsent && agentReport.workFocus.appPushToken),
@@ -727,9 +752,20 @@ export function createService(config) {
       const status = store.atomic(() => {
         const current = store.details(device.id);
         if (current.phase === 'retired') return publicStatus(current);
-        if (current.phase === 'enrolled' && report.workFocus?.demoConsent) {
+        const focusEnabled = config.workFocusDemo === true && current.phase === 'enrolled';
+        const previous = focusEnabled ? json(current.reported, {}).workFocus : null;
+        if (previous?.permissionLostAt && (!report.workFocus?.demoConsent ||
+            report.workFocus.demoConsent === previous.revokedConsent || input.workFocus?.fromNotification === true)) {
+          report.workFocus = previous;
+        } else if (previous?.demoConsent && report.workFocus?.state === 'permissionRequired') {
+          report.workFocus.permissionLostAt = now();
+          report.workFocus.revokedConsent = previous.demoConsent;
+        } else if (focusEnabled && input.workFocus?.fromNotification === true &&
+            report.workFocus?.demoConsent !== previous?.demoConsent) {
+          report.workFocus = previous;
+        }
+        if (focusEnabled && report.workFocus?.demoConsent) {
           const newToken = input.workFocus.appPushToken;
-          const previous = json(current.reported, {}).workFocus;
           if (typeof newToken === 'string' && appPushTokenPattern.test(newToken)) {
             report.workFocus.appPushToken = store.seal(newToken);
           } else if (previous?.demoConsent === report.workFocus.demoConsent && previous.appPushToken) {
@@ -846,9 +882,11 @@ export function createService(config) {
         inventory, reported FROM devices ORDER BY rowid DESC`).all();
       return send(res, 200, rows.map(({ inventory, reported, ...device }) => {
         const system = json(inventory, {});
-        const app = agentOnly ? json(reported, {}) : {};
-        return { ...device, model: system.ModelName ?? system.ProductName ?? app.model ?? null,
-          osVersion: system.OSVersion ?? app.osVersion ?? null };
+        const app = json(reported, {});
+        return { ...device, model: system.ModelName ?? system.ProductName ?? (agentOnly ? app.model : null) ?? null,
+          osVersion: system.OSVersion ?? (agentOnly ? app.osVersion : null) ?? null,
+          ...(config.workFocusDemo === true && device.phase === 'enrolled' && app.workFocus?.permissionLostAt
+            ? { workFocusPermissionLostAt: app.workFocus.permissionLostAt } : {}) };
       }));
     }
     if (req.method === 'POST' && path === '/api/admin/invites') {
@@ -1194,6 +1232,13 @@ export function createService(config) {
     for (const timeout of focusAlertRetries.values()) clearTimeout(timeout);
     focusAlertRetries.clear();
   });
+  if (!agentOnly && config.workFocusDemo && wakeWorkFocus) {
+    const timer = setInterval(() => {
+      probeFocusPermissions().catch(error => console.error('Lockdown Mode permission check failed:', error.code ?? error.name));
+    }, 60_000);
+    timer.unref();
+    server.on('close', () => clearInterval(timer));
+  }
   if (!agentOnly) {
     const timer = setInterval(() => {
       pump().catch(error => console.error('MDM wake failed:', error.code ?? error.name));

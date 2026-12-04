@@ -61,7 +61,7 @@ final class FocusNotificationService: UNNotificationServiceExtension {
                             state: WorkFocusSettings.isApplied(snapshot.selection) ? .active : .off,
                             confirmedRevision: snapshot.revision, demoConsent: snapshot.consent,
                             appliedCommandID: commandID, focusAlerts: true, notificationConfirmed: commandID == nil ? nil : true,
-                            consoleApps: snapshot.installedApps == nil ? nil : true))
+                            consoleApps: snapshot.installedApps == nil ? nil : true, fromNotification: true))
         }
 
         do {
