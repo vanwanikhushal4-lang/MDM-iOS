@@ -123,7 +123,8 @@ const userActions = new Set(['inventory', 'security', 'apps', 'profiles', 'certi
   'configureApp', 'restrictions', 'installProfile', 'removeProfile', 'unenroll']);
 const userPayloads = new Set(['com.apple.applicationaccess', 'com.apple.wifi.managed', 'com.apple.vpn.managed.applayer',
   'com.apple.mail.managed', 'com.apple.eas.account', 'com.apple.security.scep', 'com.apple.security.pkcs12',
-  'com.apple.security.root', 'com.apple.security.pem', 'com.apple.security.acme', 'com.apple.extensiblesso']);
+  'com.apple.security.root', 'com.apple.security.pem', 'com.apple.security.acme', 'com.apple.extensiblesso',
+  'com.apple.webClip.managed']);
 const userRestrictionPayloadKeys = new Set(['PayloadType', 'PayloadVersion', 'PayloadIdentifier', 'PayloadUUID',
   'PayloadDisplayName', 'PayloadDescription', 'PayloadOrganization', ...Array.from(userRestrictions).map(
     name => restrictionKeys[name] ?? 'requireManagedPasteboard')]);

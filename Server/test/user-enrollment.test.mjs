@@ -152,6 +152,29 @@ test('account-driven User Enrollment authenticates Settings, installs the work a
   assert.equal((await ack({ CertificateList: [] })).data, null);
   assert.deepEqual((await api('GET', device, null, admin)).data.managedCertificates.items, []);
 
+  const outlookProfile = 'com.velox.mdm.outlook.work';
+  const outlookClip = {
+    PayloadType: 'com.apple.webClip.managed', PayloadVersion: 1,
+    PayloadIdentifier: outlookProfile + '.clip', PayloadUUID: '8cfd62af-b9b0-4e87-b6f9-d92c02de2e8b',
+    Label: 'Outlook Work', URL: 'https://outlook.office.com/mail/', FullScreen: true,
+    IgnoreManifestScope: true, IsRemovable: true,
+  };
+  const installOutlook = await api('POST', device + '/commands', {
+    action: 'installProfile', profile: writePlist({
+      PayloadType: 'Configuration', PayloadVersion: 1, PayloadIdentifier: outlookProfile,
+      PayloadUUID: '1c6a7567-be35-47de-9dfe-7918243788d7', PayloadContent: [outlookClip],
+    }),
+  }, admin);
+  assert.equal(installOutlook.status, 202);
+  result = await api('PUT', connect, idle, credentials);
+  assert.equal(result.data.Command.RequestType, 'InstallProfile');
+  assert.deepEqual(readPlist(Buffer.from(result.data.Command.Payload)).PayloadContent, [outlookClip]);
+  assert.equal((await ack({})).data, null);
+  assert.equal((await api('POST', device + '/commands', { action: 'removeProfile', identifier: outlookProfile }, admin)).status, 202);
+  result = await api('PUT', connect, idle, credentials);
+  assert.deepEqual(result.data.Command, { RequestType: 'RemoveProfile', Identifier: outlookProfile });
+  assert.equal((await ack({})).data, null);
+
   const requiredApp = { action: 'setDeclarativeApp', bundleID: 'com.example.notes', licenseAssigned: true };
   assert.equal((await api('POST', device + '/commands', { ...requiredApp, manifestURL: 'https://example.com/app.plist' }, admin)).status, 409);
   assert.equal((await api('POST', device + '/commands', requiredApp, admin)).status, 202);
