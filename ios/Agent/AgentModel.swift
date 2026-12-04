@@ -25,6 +25,9 @@ final class AgentModel {
     static let refreshIdentifier = "com.velox.mdm.agent.refresh"
 
     init() {
+#if VELOX_WORK_FOCUS
+        WorkFocusSettings.clearFormerLocalLockdown()
+#endif
         session = SessionVault.load()
         if let managed = Session.managedConfiguration() {
             managedSession = true
@@ -33,6 +36,14 @@ final class AgentModel {
     }
 
     var isManagedConfiguration: Bool { managedSession }
+
+#if VELOX_WORK_FOCUS_NOTICE
+    var managementSetupDeviceID: String? {
+        guard #available(iOS 26.4, *), session != nil,
+              let status, status.enrollment == .enrolled, status.workFocusDemoAvailable == true else { return nil }
+        return status.deviceID
+    }
+#endif
 
     func adoptManagedConfiguration() {
         let managed = Session.managedConfiguration()

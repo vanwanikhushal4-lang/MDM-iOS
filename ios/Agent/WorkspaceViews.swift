@@ -4,7 +4,6 @@ import UIKit
 struct OverviewView: View {
     let model: AgentModel
     let device: DeviceStatus
-    var openWorkFocus: (() -> Void)?
     @Environment(\.openURL) private var openURL
     @Environment(\.accessibilityReduceMotion) private var reduced
 
@@ -66,21 +65,6 @@ struct OverviewView: View {
                 if let support = device.support {
                     resourceTile(support, icon: "headset", requiresWorkAccess: false)
                 }
-            }
-            if let openWorkFocus {
-                Button(action: openWorkFocus) {
-                    Tile {
-                        HStack(spacing: 13) {
-                            TileIcon(name: "lock.shield")
-                            Text("Lockdown Mode").font(.headline).foregroundStyle(Palette.ink)
-                            Spacer(minLength: 6)
-                            Image(systemName: "chevron.up").font(.footnote.weight(.semibold))
-                                .foregroundStyle(Palette.green).accessibilityHidden(true)
-                        }
-                    }
-                }
-                .buttonStyle(TouchStyle())
-                .accessibilityIdentifier("work-focus-device")
             }
         }
         .animation(reduced ? nil : .spring(response: 0.4, dampingFraction: 0.88), value: device.workAccessEnabled)

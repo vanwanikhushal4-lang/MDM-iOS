@@ -202,7 +202,7 @@
                             </span>
                             <span ng-switch-when="canceled">The iPhone canceled the pending request.</span>
                         </p>
-                        <p ng-if="!apple.device.workFocusDemo.optedIn">Allow console control in Lockdown Mode on the test iPhone.</p>
+                        <p ng-if="!apple.device.workFocusDemo.optedIn">Open Velox on the test device and complete work app access setup.</p>
                         <p ng-if="apple.device.workFocusDemo.consoleApps && apple.device.workFocusDemo.ready">Headwind chooses the apps available in Lockdown Mode.</p>
                         <p ng-if="apple.device.workFocusDemo.consoleApps && !apple.device.workFocusDemo.ready">Assign 1 to 50 work apps to use Lockdown Mode.</p>
                         <p ng-if="apple.device.workFocusDemo.optedIn && !apple.device.workFocusDemo.consoleApps && !apple.device.workFocusDemo.ready">Confirm the published work apps on the iPhone.</p>

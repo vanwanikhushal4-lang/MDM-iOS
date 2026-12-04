@@ -151,9 +151,10 @@ enum WorkFocusSettings {
                      appPushToken: consent == nil ? nil : appPushToken, focusAlerts: alerts)
     }
 
-    static func enableDemoControl(deviceID: String) {
-        UserDefaults.standard.set(deviceID, forKey: demoDeviceKey)
-        UserDefaults.standard.set(UUID().uuidString.lowercased(), forKey: demoConsentKey)
+    static func clearFormerLocalLockdown() {
+        if UserDefaults.standard.string(forKey: demoConsentKey) == nil, store.shield.applicationCategories != nil {
+            store.clearAllSettings()
+        }
     }
 
 #if VELOX_WORK_FOCUS_NOTICE

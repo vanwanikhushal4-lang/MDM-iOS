@@ -4,8 +4,10 @@ import VisionKit
 struct RootView: View {
     let model: AgentModel
     @Environment(\.accessibilityReduceMotion) private var reduced
-#if VELOX_WORK_FOCUS
-    @State private var focusOpen = false
+#if VELOX_WORK_FOCUS_NOTICE
+    @Environment(\.scenePhase) private var scene
+    @State private var managementOffer: ManagementPermissionOffer?
+    @State private var offeredManagementSetupFor: String?
 #endif
 
     var body: some View {
@@ -13,17 +15,9 @@ struct RootView: View {
             Palette.canvas.ignoresSafeArea()
             Group {
                 if model.status?.isConnected == true {
-#if VELOX_WORK_FOCUS
-                    WorkspaceView(model: model, openWorkFocus: { focusOpen = true })
-#else
                     WorkspaceView(model: model)
-#endif
                 } else {
-#if VELOX_WORK_FOCUS
-                    SetupView(model: model, openWorkFocus: { focusOpen = true })
-#else
                     SetupView(model: model)
-#endif
                 }
             }
             .transition(reduced ? .identity : .opacity.combined(with: .offset(y: 12)))
@@ -32,29 +26,20 @@ struct RootView: View {
         .preferredColorScheme(.light)
         .animation(reduced ? nil : .spring(response: 0.48, dampingFraction: 0.85),
                    value: model.status?.isConnected == true)
-#if VELOX_WORK_FOCUS
-        .sheet(isPresented: $focusOpen) {
-            NavigationStack {
-                ScrollView {
-                    WorkFocusView(assignedApps: model.status?.assignedWorkApps ?? [],
-                                  assignmentRevision: model.status?.workAppRevision,
-                                  demoDeviceID: model.status?.workFocusDemoAvailable == true ? model.status?.deviceID : nil,
-                                  session: model.session,
-                                  demoUpdate: model.workFocusDemoUpdate) {
-                        Task { await model.refresh(showError: false, showProgress: false) }
-                    }
-                        .frame(maxWidth: 540)
-                        .padding(22)
-                        .frame(maxWidth: .infinity)
-                }
-                .background(Palette.canvas)
-                .toolbar {
-                    ToolbarItem(placement: .confirmationAction) {
-                        Button("Done") { focusOpen = false }
-                    }
-                }
-            }
-            .presentationDragIndicator(.visible)
+#if VELOX_WORK_FOCUS_NOTICE
+        .task(id: scene == .active ? model.managementSetupDeviceID : nil) {
+            guard scene == .active, let deviceID = model.managementSetupDeviceID,
+                  offeredManagementSetupFor != deviceID else { return }
+            let offer = await ManagementPermissionOffer.pending(for: deviceID)
+            guard !Task.isCancelled, model.managementSetupDeviceID == deviceID, let offer else { return }
+            offeredManagementSetupFor = deviceID
+            managementOffer = offer
+        }
+        .onChange(of: model.managementSetupDeviceID) { _, deviceID in
+            if managementOffer?.id != deviceID { managementOffer = nil }
+        }
+        .sheet(item: $managementOffer) { offer in
+            ManagementSetupView(model: model, offer: offer)
         }
 #endif
     }
@@ -62,9 +47,6 @@ struct RootView: View {
 
 struct SetupView: View {
     let model: AgentModel
-#if VELOX_WORK_FOCUS
-    let openWorkFocus: () -> Void
-#endif
     @Environment(\.openURL) private var openURL
     @Environment(\.accessibilityReduceMotion) private var reduced
     @State private var address = ""
@@ -83,12 +65,6 @@ struct SetupView: View {
                         .background(Palette.ink, in: RoundedRectangle(cornerRadius: 9))
                         .accessibilityHidden(true)
                     Text("Velox MDM").font(.headline).foregroundStyle(Palette.ink)
-#if VELOX_WORK_FOCUS
-                    Spacer(minLength: 6)
-                    Button("Lockdown Mode", action: openWorkFocus)
-                        .buttonStyle(PillStyle())
-                        .accessibilityIdentifier("work-focus-offline")
-#endif
                 }
                 .padding(.bottom, 4)
 
@@ -244,7 +220,6 @@ enum WorkspaceTab: String, CaseIterable {
 
 struct WorkspaceView: View {
     let model: AgentModel
-    var openWorkFocus: (() -> Void)?
     @Environment(\.accessibilityReduceMotion) private var reduced
     @Namespace private var selectionEffect
     @State private var tab: WorkspaceTab = {
@@ -264,7 +239,7 @@ struct WorkspaceView: View {
                 if let device = model.status {
                     Group {
                         switch tab {
-                        case .overview: OverviewView(model: model, device: device, openWorkFocus: openWorkFocus)
+                        case .overview: OverviewView(model: model, device: device)
                         case .apps: CatalogView(model: model, device: device)
                         case .inbox: InboxView(messages: device.inbox, selection: $selectedMessage)
                         }

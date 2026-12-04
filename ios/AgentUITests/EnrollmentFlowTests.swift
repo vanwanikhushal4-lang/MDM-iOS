@@ -18,20 +18,12 @@ final class EnrollmentFlowTests: XCTestCase {
             ("Shortcuts", "com.apple.shortcuts"),
         ]
         XCTAssertTrue(app.staticTexts["6 apps"].waitForExistence(timeout: 12))
-        XCTAssertFalse(app.staticTexts["work-focus-count"].exists)
-        XCTAssertFalse(app.buttons["work-focus-device"].exists)
+        XCTAssertFalse(app.buttons["Lockdown Mode"].exists)
         capture("Six work apps")
         app.buttons["tab-device"].tap()
         XCTAssertTrue(app.staticTexts["Device status"].waitForExistence(timeout: 6))
-        let focus = app.buttons["work-focus-device"]
-        for _ in 0..<3 where !focus.exists || !focus.isHittable { app.swipeUp() }
-        XCTAssertTrue(focus.isHittable)
-        capture("Device with Lockdown Mode button")
-        focus.tap()
-        XCTAssertTrue(app.staticTexts["work-focus-count"].waitForExistence(timeout: 5))
-        print("Lockdown Mode device state: \(app.staticTexts["work-focus-count"].label), active: \(app.buttons["work-focus-stop"].exists)")
-        capture("Lockdown Mode on Device")
-        app.buttons["Done"].tap()
+        for _ in 0..<3 { app.swipeUp() }
+        XCTAssertFalse(app.buttons["Lockdown Mode"].exists)
         app.buttons["tab-apps"].tap()
         XCTAssertTrue(app.staticTexts["6 apps"].waitForExistence(timeout: 5))
         for (name, bundle) in routes {
@@ -53,17 +45,12 @@ final class EnrollmentFlowTests: XCTestCase {
     }
 #endif
 
-    @MainActor func testWorkFocusOpensBeforeServerConnects() {
+    @MainActor func testAppPermissionSetupWaitsForEnrollment() {
         let app = XCUIApplication()
         app.launch()
-        let focus = app.buttons["work-focus-offline"]
-        XCTAssertTrue(focus.waitForExistence(timeout: 8))
-        focus.tap()
-        XCTAssertTrue(app.staticTexts["work-focus-count"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.buttons["work-focus-authorize"].exists)
-        capture("Lockdown Mode before enrollment")
-        app.buttons["Done"].tap()
-        XCTAssertTrue(focus.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Set up this device"].waitForExistence(timeout: 8))
+        XCTAssertFalse(app.buttons["Lockdown Mode"].exists)
+        XCTAssertFalse(app.staticTexts["Set up work app access"].exists)
     }
 #endif
 
