@@ -88,13 +88,6 @@
     border-radius: 10px;
     overflow-wrap: anywhere;
 }
-.apple-assigned-apps .apple-app-icon::before {
-    content: "";
-    width: 13px;
-    height: 13px;
-    border: 1.5px solid currentColor;
-    border-radius: 4px;
-}
 .apple-work-focus {
     margin: 0 0 16px;
     padding: 11px 13px;
@@ -151,15 +144,27 @@
 .apple-app-title h4 { margin: 0 0 3px; font-size: 14px; font-weight: 650; }
 .apple-app-title small { opacity: .78; }
 .apple-app-icon {
+    position: relative;
     display: grid;
     place-items: center;
     width: 32px;
     height: 32px;
     flex: 0 0 32px;
+    overflow: hidden;
     border-radius: 8px;
     background: var(--apple-selected);
     color: var(--apple-accent);
+    font-size: 14px;
+    font-weight: 600;
 }
+.apple-app-icon img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; }
+.apple-app-icon.has-artwork img { opacity: 1; }
+.apple-policy-apps, .apple-app-with-icon { display: flex; align-items: center; gap: 8px; }
+.apple-policy-apps { flex-wrap: wrap; margin: 8px 0; }
+.apple-policy-apps .apple-app-icon, .apple-activity-table .apple-app-icon {
+    width: 24px; height: 24px; flex-basis: 24px; border-radius: 6px; font-size: 12px;
+}
+.apple-ade-actions button:has(.apple-app-icon) { display: inline-flex; align-items: center; gap: 8px; }
 .apple-app-badges, .apple-app-buttons { display: flex; flex-wrap: wrap; gap: 6px; }
 .apple-app-removal { flex: 1 0 100%; padding-top: 10px; border-top: 1px solid var(--apple-edge); }
 .apple-app-removal p { margin-bottom: 8px; }
@@ -198,40 +203,31 @@
 .apple-fields .btn { margin-bottom: 5px; }
 .apple-item, .apple-message { border: 1px solid var(--apple-edge); border-radius: 8px; padding: 8px; margin-bottom: 6px; }
 .apple-item { display: flex; align-items: center; gap: 6px; }
-.apple-item span { flex: 1; overflow-wrap: anywhere; }
+.apple-item > span:not(.apple-app-icon) { flex: 1; overflow-wrap: anywhere; }
 .apple-item small, .apple-detail td small { display: block; }
 .apple-message p { white-space: pre-wrap; margin-top: 8px; }
 .apple-mdm :focus-visible { outline: 2px solid var(--apple-accent); outline-offset: 2px; }
-.apple-fleet-modes { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
 .apple-ade-confirm { border: 1px solid var(--apple-edge); border-radius: 12px; padding: 14px; margin: 14px 0; }
 .apple-ade-confirm h3 { margin-top: 0; }
 .apple-ade-confirm label { display: block; max-width: 380px; }
 .apple-ade-confirm input { margin-top: 4px; }
 .apple-enrollment-form { display: grid; justify-items: start; gap: 14px; max-width: 520px; }
-.apple-enrollment-form > label, .apple-enrollment-options { width: 100%; margin: 0; }
+.apple-enrollment-form > label { width: 100%; margin: 0; }
 .apple-enrollment-form > label > .form-control { margin-top: 5px; }
 .apple-enrollment-form textarea { resize: vertical; }
-.apple-enrollment-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-.apple-enrollment-options legend { font-size: 14px; font-weight: 600; margin-bottom: 6px; }
-.apple-enrollment-options label { margin: 0; }
 .apple-enrollment-result { max-width: 620px; }
 .apple-enrollment-result .apple-ade-actions, .apple-work-offboard { margin-top: 14px; }
 .apple-work-data .apple-heading { flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 12px; }
 .apple-work-data h3 { margin: 0; }
 .apple-work-data-status { white-space: nowrap; }
-.apple-ade-list { display: grid; gap: 8px; margin-top: 16px; }
-.apple-ade-device { display: grid; grid-template-columns: minmax(140px, 1fr) minmax(135px, 1fr) auto; align-items: center; gap: 12px; border: 1px solid var(--apple-edge); border-radius: 10px; padding: 11px; }
-.apple-ade-device small { display: block; margin-top: 2px; }
 .apple-ade-actions { display: flex; flex-wrap: wrap; gap: 6px; }
-.apple-ade-more { margin-top: 12px; }
-.apple-ade-changed { border-color: var(--apple-accent); }
 @media (prefers-reduced-motion: no-preference) {
-    .apple-mdm .apple-pane, .apple-mdm .apple-detail, .apple-ade, .apple-ade-confirm { animation: apple-appear 280ms cubic-bezier(.2,.8,.25,1) both; }
+    .apple-mdm .apple-pane, .apple-mdm .apple-detail, .apple-ade-confirm { animation: apple-appear 280ms cubic-bezier(.2,.8,.25,1) both; }
+    .apple-app-icon img { transition: opacity 180ms ease; }
     .apple-command-hint, .apple-license-state, .apple-restrictions-report[open] > pre, .apple-certificate-report[open] > div,
     .apple-declarative-app-report[open] > div {
         animation: apple-appear 240ms cubic-bezier(.2,.8,.25,1) both;
     }
-    .apple-ade-changed { animation: apple-assignment-pulse 450ms cubic-bezier(.2,.8,.25,1) both; }
     .apple-mdm button { transition: transform 180ms cubic-bezier(.2,.8,.25,1), background-color 180ms, border-color 180ms; }
     .apple-mdm button:active:not(:disabled) { transform: scale(.975); }
     .apple-enrollment-form, .apple-enrollment-result .apple-ade-actions {
@@ -246,7 +242,6 @@
     .apple-layout { grid-template-columns: minmax(0, 1fr); }
     .apple-device-list { max-height: 10rem; }
 }
-@media (max-width: 720px) { .apple-ade-device { grid-template-columns: 1fr; gap: 8px; } }
 .devices-toolbar .fleet-platform {
     width: auto;
     min-width: 8rem;

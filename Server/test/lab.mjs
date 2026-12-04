@@ -33,6 +33,7 @@ export async function lab(dir, port = 0, { listenHost = '127.0.0.1', includeServ
     ...(includeServerTrustCA ? { serverTrustCA: new X509Certificate(ca).raw } : {}),
     clientExtensionsPath: fileURLToPath(new URL('../client.ext', import.meta.url)),
     wake: async push => { wakes.push(push); return 200; },
+    appArtworkFetch: async () => ({ ok: true, json: async () => ({ results: [] }) }),
     ...options,
   };
   const service = createService(config);

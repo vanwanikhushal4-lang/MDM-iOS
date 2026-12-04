@@ -3,16 +3,34 @@
 
     angular.module('headwind-kiosk').directive('appleFleetRow', function () {
         return { templateUrl: 'app/components/apple-mdm/apple-fleet-row.html' };
-    }).controller('AppleMdmController', function ($scope, $http, $location, $timeout, $document) {
+    }).directive('appleAppIcon', function () {
+        return {
+            scope: { app: '<appleAppIcon', url: '<appleIconUrl' },
+            template: '<span>{{ initial }}</span><img ng-if="url" ng-src="{{ url }}" alt="" loading="lazy" referrerpolicy="no-referrer">',
+            link: function (scope, element) {
+                var icon = element[0];
+                element.addClass('apple-app-icon');
+                element.attr('aria-hidden', 'true');
+                scope.$watch('app', function (app) {
+                    var name = app && (app.name || app.status && app.status.name || app.bundleID || app.id);
+                    scope.initial = (Array.from((name || '').trim())[0] || 'A').toUpperCase();
+                });
+                scope.$watch('url', function () { element.removeClass('has-artwork'); });
+                var artworkLoaded = function (event) {
+                    if (event.target.tagName === 'IMG') element.addClass('has-artwork');
+                };
+                icon.addEventListener('load', artworkLoaded, true);
+                scope.$on('$destroy', function () { icon.removeEventListener('load', artworkLoaded, true); });
+            }
+        };
+    }).controller('AppleMdmController', function ($scope, $http, $location, $timeout, $document, $injector) {
         var vm = this;
+        var bundledIcons = $injector.has('appleBundledAppIcons') ? $injector.get('appleBundledAppIcons') : {};
         var base = 'rest/private/apple-mdm/';
         var selection = 0;
         var closed = false;
         var fleetPollTimer;
         vm.consoleReady = true;
-        vm.mode = 'fleet';
-        vm.ade = { devices: [], enabled: null };
-        vm.byod = { enabled: null, draft: { mode: 'ADDE' } };
         vm.tab = 'overview';
         vm.devices = [];
         vm.form = {};
@@ -202,6 +220,13 @@
 
         function devicePath() { return 'devices/' + vm.device.deviceID; }
 
+        vm.appIcon = function (app) {
+            var id = app && (app.bundleID || app.id);
+            if (!id) return null;
+            var key = id.toLowerCase();
+            return bundledIcons[key] || vm.device.appIcons && vm.device.appIcons[key] || null;
+        };
+
         function workEnrollment(device) {
             return device && (device.enrollmentType === 'user' || device.enrollmentType === 'account-device');
         }
@@ -230,6 +255,13 @@
                 }
                 vm.device = device;
                 vm.appRows = appRows(device);
+                var byBundle = new Map(vm.appRows.map(function (app) { return [app.bundleID, app]; }));
+                (device.commands || []).forEach(function (command) {
+                    var parts = command.action.split(':');
+                    var id = command.response && command.response.app && command.response.app.bundleID ||
+                        (['manageApp', 'updateApp', 'catalog'].includes(parts[0]) ? parts[1] : null);
+                    command.namedApp = id && (byBundle.get(id) || { bundleID: id, name: id.split('.').pop() });
+                });
                 vm.workAppOptions = workAppOptions(device);
                 if (replaceDraft) {
                     vm.workDataDraft = {
@@ -258,6 +290,7 @@
                     vm.action = null;
                     vm.commandGroup = vm.availableCommandGroups()[0];
                     vm.activityFilter = 'all';
+                    vm.reauth = null;
                     vm.message = {};
                     vm.appDraft = {};
                     vm.resourceDraft = {};
@@ -301,67 +334,8 @@
             return Date.now() - Date.parse(vm.latestCheckIn()) < 15 * 60000;
         };
 
-        function loadADE(cursor) {
-            return api('POST', 'ade/devices', cursor ? { cursor: cursor } : {}).then(function (page) {
-                if (!cursor) vm.ade.devices = [];
-                var bySerial = new Map(vm.ade.devices.map(function (device) { return [device.serial, device]; }));
-                page.devices.forEach(function (device) { bySerial.set(device.serial, device); });
-                vm.ade.devices = Array.from(bySerial.values());
-                vm.ade.cursor = page.cursor;
-            });
-        }
-
-        function refreshADE() {
-            return api('GET', 'ade').then(function (status) {
-                vm.ade.enabled = status.enabled;
-                if (status.enabled) return loadADE(null);
-                vm.ade.devices = [];
-                vm.ade.cursor = null;
-            });
-        }
-
-        vm.changeMode = function (mode) {
-            if (vm.busy || vm.mode === mode) return;
-            if (vm.mode === 'byod') vm.byod.invitation = null;
-            vm.mode = mode;
-            vm.ade.selection = null;
-            vm.refresh();
-        };
-        vm.moreADE = function () {
-            if (vm.ade.cursor) run(function () { return loadADE(vm.ade.cursor); });
-        };
-        vm.chooseADE = function (device, action) {
-            vm.ade.selection = { serial: device.serial, model: device.model, action: action };
-        };
-        vm.manageADE = function (device) {
-            if (!device.deviceID) return;
-            run(function () {
-                return refresh().then(function () { return show(device.deviceID, true); }).then(function () {
-                    vm.selectTab('overview');
-                    vm.mode = 'fleet';
-                });
-            });
-        };
-        vm.applyADE = function () {
-            var selected = vm.ade.selection;
-            if (!selected) return;
-            run(function () {
-                vm.ade.changedSerial = null;
-                return api('POST', 'ade/' + selected.action, { serial: selected.serial, label: selected.label }).then(function (updated) {
-                    var index = vm.ade.devices.findIndex(function (device) { return device.serial === updated.serial; });
-                    if (index !== -1) vm.ade.devices.splice(index, 1, updated);
-                    vm.ade.selection = null;
-                    vm.ade.changedSerial = updated.serial;
-                    vm.notice = selected.action === 'assign' ? 'Enrollment profile assigned in Apple Business.'
-                        : 'Enrollment assignment removed in Apple Business.';
-                });
-            });
-        };
-
         vm.refresh = function () {
             run(function () {
-                if (vm.mode === 'ade') return refreshADE();
-                if (vm.mode === 'byod') return api('GET', 'byod').then(function (status) { vm.byod.enabled = status.enabled; });
                 return refresh().then(function () {
                     if (vm.device) return show(vm.device.deviceID, false);
                 });
@@ -383,30 +357,10 @@
                 });
             });
         };
-        vm.inviteBYOD = function () {
-            run(function () {
-                return api('POST', 'byod/invites', vm.byod.draft).then(function (invitation) {
-                    vm.byod.invitation = invitation;
-                    vm.byod.draft = { mode: invitation.mode };
-                });
-            });
-        };
         vm.reauthorizeBYOD = function () {
             run(function () {
                 return api('POST', devicePath() + '/reauthorize', {}).then(function (invitation) {
-                    vm.byod.enabled = true;
-                    vm.byod.invitation = angular.extend({}, invitation, { reauth: true });
-                    vm.mode = 'byod';
-                });
-            });
-        };
-        vm.openWorkDevice = function () {
-            var id = vm.byod.invitation.id;
-            run(function () {
-                return refresh().then(function () { return show(id, true); }).then(function () {
-                    vm.mode = 'fleet';
-                    vm.tab = 'work-data';
-                    vm.byod.invitation = null;
+                    vm.reauth = invitation;
                 });
             });
         };
@@ -801,7 +755,10 @@
             return 'Focus active · Work apps awaiting confirmation';
         };
         function pendingFleetDevice() {
-            if (closed || vm.mode !== 'fleet' || !vm.device) return;
+            if (closed || !vm.device) return;
+            if (vm.device.appIconsLoading && ['apps', 'work-apps', 'activity', 'assignments'].includes(vm.tab)) {
+                return vm.device.deviceID;
+            }
             if (vm.tab === 'overview' && ['paired', 'enrolled', 'pending'].indexOf(vm.device.enrollment) !== -1) {
                 return vm.device.deviceID;
             }
@@ -834,7 +791,7 @@
                 return show(deviceID, false).catch(angular.noop).finally(function () {
                     if (!fleetPollTimer && pendingFleetDevice() === deviceID) pollFleetDevice(deviceID);
                 });
-            }, vm.tab === 'overview' ? 12000 : 3000);
+            }, vm.tab === 'overview' && !vm.device.appIconsLoading ? 12000 : 3000);
         }
         function stopFleetPolling() {
             if (fleetPollTimer) $timeout.cancel(fleetPollTimer);

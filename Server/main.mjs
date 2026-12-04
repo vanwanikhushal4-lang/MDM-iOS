@@ -34,6 +34,8 @@ const tlsCertificate = validatePair(tls.cert, tls.key, 'TLS server');
 const host = baseURL.hostname.replace(/^\[|\]$/g, '');
 if (!tlsCertificate.checkHost(host) && !tlsCertificate.checkIP(host)) throw new Error('TLS certificate must match MDM_BASE_URL.');
 const config = { organization: required('MDM_ORGANIZATION'), base: baseURL.origin, dbPath, adminToken, storageKey, tls, agentOnly };
+config.appStoreCountry = (process.env.MDM_APP_STORE_COUNTRY || 'US').toLowerCase();
+if (!/^[a-z]{2}$/.test(config.appStoreCountry)) throw new Error('MDM_APP_STORE_COUNTRY must be a two-letter storefront code.');
 if (!agentOnly) {
   const topic = required('MDM_APNS_TOPIC');
   if (!/^com\.apple\.mgmt\.External\.[A-Za-z0-9-]+$/.test(topic)) throw new Error('Provide the APNs MDM certificate topic.');

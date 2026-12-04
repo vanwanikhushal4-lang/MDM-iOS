@@ -7,6 +7,7 @@ import { digest, now, openStore, secret } from './store.mjs';
 import { automatedEnrollment } from './automated-enrollment.mjs';
 import { userEnrollment } from './user-enrollment.mjs';
 import { appLicenses } from './app-licenses.mjs';
+import { appArtwork } from './app-artwork.mjs';
 import { declarativeApps, supportsDeclarativeApps } from './declarative-apps.mjs';
 
 const statusValues = new Set(['Idle', 'Acknowledged', 'Error', 'CommandFormatError', 'NotNow']);
@@ -140,6 +141,7 @@ export function createService(config) {
   const ade = agentOnly ? null : automatedEnrollment(config, store);
   const byod = agentOnly ? null : userEnrollment(config, store);
   const licenses = agentOnly ? null : appLicenses(config.appsBooks, store);
+  const iconsFor = appArtwork(config.appArtworkFetch, config.appStoreCountry);
   const managedApps = declarativeApps(store);
   const userForDevice = db.prepare('SELECT * FROM user_enrollments WHERE device = ?');
   const workAccessForDevice = db.prepare(`SELECT w.enabled, w.command AS commandID, c.state
@@ -777,6 +779,13 @@ export function createService(config) {
             } : { workAccount: typeof settings.IntuneMAMUPN === 'string' ? settings.IntuneMAMUPN : '' }) };
         });
       const installed = !user && installedAppsForDevice.get(id);
+      const installedApps = json(installed?.apps);
+      const deviceStatus = publicStatus(device, true);
+      const artworkIDs = !agentOnly && device.phase === 'enrolled' ? [
+        ...(installedApps || []).filter(app => app.storeApp || app.deviceLicensed).map(app => app.bundleID),
+        ...deviceStatus.catalog.filter(app => app.storeID).map(app => app.bundleID),
+        ...(user ? [chromeBundle, outlookBundle] : []),
+      ] : [];
       const certificates = db.prepare('SELECT observed, certificates FROM managed_certificate_inventory WHERE device = ?').get(id);
       const inventory = json(device.inventory, {});
       const simulator = isSimulator(device.udid, inventory);
@@ -792,7 +801,7 @@ export function createService(config) {
       const simulatorRestrictions = simulatorCatalog && db.prepare(`SELECT response FROM commands WHERE device = ?
         AND action = 'effectiveRestrictions' AND state = 'acknowledged' ORDER BY rowid DESC LIMIT 1`).get(id);
       return send(res, 200, {
-        ...publicStatus(device, true), inventory: json(device.inventory), security: json(device.security), apps: json(device.apps),
+        ...deviceStatus, ...iconsFor(artworkIDs), inventory: json(device.inventory), security: json(device.security), apps: json(device.apps),
         managedAppsReportedAt,
         profiles: json(device.profiles), reported: json(device.reported), lastAgent: device.last_agent,
         lastMdmPush: lastMdmPush || null,
@@ -807,7 +816,7 @@ export function createService(config) {
           })),
           appAccessState,
         } : {}),
-        ...(!user ? { installedApps: json(installed?.apps), lastAppInventory: installed?.observed ?? null } : {}),
+        ...(!user ? { installedApps, lastAppInventory: installed?.observed ?? null } : {}),
         managedCertificates: certificates ? { observed: certificates.observed, items: json(certificates.certificates) } : null,
         appLicensing: !!licenses && !user && !simulator,
         declarativeAppsAvailable: !agentOnly && !simulator && supportsDeclarativeApps(inventory.OSVersion),
