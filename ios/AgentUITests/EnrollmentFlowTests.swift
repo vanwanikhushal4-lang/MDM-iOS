@@ -26,11 +26,11 @@ final class EnrollmentFlowTests: XCTestCase {
         let focus = app.buttons["work-focus-device"]
         for _ in 0..<3 where !focus.exists || !focus.isHittable { app.swipeUp() }
         XCTAssertTrue(focus.isHittable)
-        capture("Device with Work Focus button")
+        capture("Device with Lockdown Mode button")
         focus.tap()
         XCTAssertTrue(app.staticTexts["work-focus-count"].waitForExistence(timeout: 5))
-        print("Work Focus device state: \(app.staticTexts["work-focus-count"].label), active: \(app.buttons["work-focus-stop"].exists)")
-        capture("Work Focus on Device")
+        print("Lockdown Mode device state: \(app.staticTexts["work-focus-count"].label), active: \(app.buttons["work-focus-stop"].exists)")
+        capture("Lockdown Mode on Device")
         app.buttons["Done"].tap()
         app.buttons["tab-apps"].tap()
         XCTAssertTrue(app.staticTexts["6 apps"].waitForExistence(timeout: 5))
@@ -61,7 +61,7 @@ final class EnrollmentFlowTests: XCTestCase {
         focus.tap()
         XCTAssertTrue(app.staticTexts["work-focus-count"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["work-focus-authorize"].exists)
-        capture("Work Focus before enrollment")
+        capture("Lockdown Mode before enrollment")
         app.buttons["Done"].tap()
         XCTAssertTrue(focus.waitForExistence(timeout: 5))
     }

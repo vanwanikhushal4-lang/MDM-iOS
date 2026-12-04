@@ -183,7 +183,7 @@
                 </ul>
                 <p ng-if="!apple.device.assignedWorkApps.length && !apple.editWorkApps">No work apps assigned</p>
                 <div class="apple-work-focus" ng-if="apple.device.enrollment === 'enrolled'">
-                    <span class="apple-work-focus-title">Work Focus on device</span>
+                    <span class="apple-work-focus-title">Lockdown Mode</span>
                     <div class="apple-work-focus-state" ng-switch="apple.workFocusLabel()" role="status">
                         <span ng-switch-default>{{ apple.workFocusLabel() }}</span>
                     </div>
@@ -192,26 +192,26 @@
                     </small>
                     <div class="apple-focus-demo" ng-if="apple.device.workFocusDemo">
                         <p role="status" ng-switch="apple.device.workFocusDemo.state">
-                            <span ng-switch-when="queued">Focus {{ apple.device.workFocusDemo.enabled ? 'on' : 'off' }} queued.
-                                <span ng-if="apple.device.workFocusDemo.focusAlerts">Waiting for the iPhone’s Focus notification.</span>
+                            <span ng-switch-when="queued">Lockdown Mode {{ apple.device.workFocusDemo.enabled ? 'on' : 'off' }} queued.
+                                <span ng-if="apple.device.workFocusDemo.focusAlerts">Waiting for the iPhone’s Lockdown Mode notification.</span>
                                 <span ng-if="apple.device.workFocusDemo.backgroundPushReady && !apple.device.workFocusDemo.focusAlerts">Waiting for Velox to respond in the background.</span>
                                 <span ng-if="!apple.device.workFocusDemo.backgroundPushReady">Open Velox MDM on the iPhone to apply it.</span>
                             </span>
                             <span ng-switch-when="error">The iPhone could not apply the request.</span>
                             <span ng-switch-when="canceled">The iPhone canceled the pending request.</span>
                         </p>
-                        <p ng-if="!apple.device.workFocusDemo.optedIn">Allow console control in Work Focus on the test iPhone.</p>
+                        <p ng-if="!apple.device.workFocusDemo.optedIn">Allow console control in Lockdown Mode on the test iPhone.</p>
                         <p ng-if="apple.device.workFocusDemo.optedIn && !apple.device.workFocusDemo.ready">Confirm the published work apps on the iPhone.</p>
                         <div class="apple-app-buttons" ng-if="apple.device.workFocusDemo.optedIn">
                             <button class="btn btn-primary btn-sm" type="button" ng-click="apple.setWorkFocusDemo(true)"
-                                    ng-disabled="apple.busy || !apple.device.workFocusDemo.ready || (apple.device.workFocusDemo.state === 'queued' && apple.device.workFocusDemo.enabled)">Turn Focus on</button>
+                                    ng-disabled="apple.busy || !apple.device.workFocusDemo.ready || (apple.device.workFocusDemo.state === 'queued' && apple.device.workFocusDemo.enabled)">Turn on Lockdown Mode</button>
                             <button class="btn btn-default btn-sm" type="button" ng-click="apple.setWorkFocusDemo(false)"
-                                    ng-disabled="apple.busy || (apple.device.workFocusDemo.state === 'queued' && !apple.device.workFocusDemo.enabled)">Turn Focus off</button>
+                                    ng-disabled="apple.busy || (apple.device.workFocusDemo.state === 'queued' && !apple.device.workFocusDemo.enabled)">Turn off Lockdown Mode</button>
                         </div>
                     </div>
                     <p ng-if="!apple.device.workFocusDemo && apple.device.workFocus.state === 'active' && !apple.device.workFocus.selectionConfirmed &&
                               apple.device.assignedWorkApps.length">
-                        Open Work Focus on the device and tap Confirm work apps when the selections match this list.
+                        Open Lockdown Mode on the device and tap Confirm work apps when the selections match this list.
                     </p>
                 </div>
                 <div ng-if="apple.device.workApps" class="apple-work-access" aria-live="polite">
@@ -236,7 +236,7 @@
                             ng-click="apple.publishWorkApps(false)" ng-disabled="apple.busy">Remove app restrictions</button>
                 </div>
                 <div ng-if="apple.editWorkApps && apple.device.enrollment === 'enrolled'">
-                    <p>These work apps appear on the device. Select the same apps in Work Focus to confirm the list here.</p>
+                    <p>These work apps appear on the device. Select the same apps in Lockdown Mode to confirm the list here.</p>
                     <div class="apple-work-app-tools">
                         <label>Find apps <input class="form-control" ng-model="apple.workAppSearch" type="search"></label>
                         <button type="button" class="btn btn-default" ng-click="apple.refreshApps()"

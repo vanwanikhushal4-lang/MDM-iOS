@@ -72,7 +72,7 @@ struct OverviewView: View {
                     Tile {
                         HStack(spacing: 13) {
                             TileIcon(name: "lock.shield")
-                            Text("Work Focus").font(.headline).foregroundStyle(Palette.ink)
+                            Text("Lockdown Mode").font(.headline).foregroundStyle(Palette.ink)
                             Spacer(minLength: 6)
                             Image(systemName: "chevron.up").font(.footnote.weight(.semibold))
                                 .foregroundStyle(Palette.green).accessibilityHidden(true)

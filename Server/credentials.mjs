@@ -63,7 +63,7 @@ export function sendWorkFocusWake(credentials, token, bundleID, alerts = false) 
     'apns-collapse-id': 'velox-work-focus',
     'apns-expiration': String(Math.floor(Date.now() / 1000) + 300),
   }, alerts ? {
-    aps: { 'mutable-content': 1, alert: { title: 'Work Focus', body: 'A Work Focus change was requested.' } },
+    aps: { 'mutable-content': 1, alert: { title: 'Lockdown Mode', body: 'A Lockdown Mode change was requested.' } },
     velox: 'work-focus-notice',
   } : { aps: { 'content-available': 1 }, velox: 'work-focus' });
 }

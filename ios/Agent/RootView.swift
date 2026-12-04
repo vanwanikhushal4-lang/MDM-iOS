@@ -84,7 +84,7 @@ struct SetupView: View {
                     Text("Velox MDM").font(.headline).foregroundStyle(Palette.ink)
 #if VELOX_WORK_FOCUS
                     Spacer(minLength: 6)
-                    Button("Work Focus", action: openWorkFocus)
+                    Button("Lockdown Mode", action: openWorkFocus)
                         .buttonStyle(PillStyle())
                         .accessibilityIdentifier("work-focus-offline")
 #endif

@@ -39,7 +39,7 @@ config.workFocusDemo = process.env.VELOX_WORK_FOCUS_DEMO === '1';
 if (config.workFocusDemo && (process.env.VELOX_WORK_FOCUS_APNS_CERT || process.env.VELOX_WORK_FOCUS_APNS_KEY)) {
   const cert = file('VELOX_WORK_FOCUS_APNS_CERT');
   const key = file('VELOX_WORK_FOCUS_APNS_KEY');
-  const identity = validatePair(cert, key, 'Work Focus app APNs');
+  const identity = validatePair(cert, key, 'Lockdown Mode app APNs');
   if (!identity.subject.split('\n').includes('UID=' + veloxAppID)) throw new Error('Use an APNs app certificate for ' + veloxAppID + '.');
   config.workFocusAPNs = { cert, key };
 }

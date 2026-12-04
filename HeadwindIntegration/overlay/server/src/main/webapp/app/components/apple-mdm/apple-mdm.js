@@ -770,9 +770,9 @@
             var focus = vm.device.workFocus;
             if (!focus) return 'Waiting for an iPhone report';
             if (focus.state === 'permissionRequired') return 'Screen Time permission needed';
-            if (focus.state === 'off') return 'Focus off';
-            if (focus.selectionConfirmed) return 'Focus active · ' + vm.device.assignedWorkApps.length + ' work apps confirmed';
-            return 'Focus active · Work apps awaiting confirmation';
+            if (focus.state === 'off') return 'Lockdown Mode off';
+            if (focus.selectionConfirmed) return 'Lockdown Mode on · ' + vm.device.assignedWorkApps.length + ' work apps confirmed';
+            return 'Lockdown Mode on · Work apps awaiting confirmation';
         };
         vm.setWorkFocusDemo = function (enabled) {
             var id = vm.device.deviceID;

@@ -361,8 +361,8 @@ export function createService(config) {
   }
 
   function queueFocusDemo(device, enabled) {
-    requireValue(config.workFocusDemo === true && !agentOnly, 'The Work Focus demo is disabled.', 409);
-    requireValue(typeof enabled === 'boolean', 'Choose whether Work Focus is on.');
+    requireValue(config.workFocusDemo === true && !agentOnly, 'The Lockdown Mode demo is disabled.', 409);
+    requireValue(typeof enabled === 'boolean', 'Choose whether Lockdown Mode is on.');
     const report = json(device.reported, {}).workFocus;
     requireValue(report?.demoConsent && report.state !== 'permissionRequired', 'Allow console control on the test iPhone first.', 409);
     const assignment = workAppAssignment.get(device.id);
@@ -399,9 +399,9 @@ export function createService(config) {
     }
     try {
       const status = await wakeWorkFocus(store.unseal(report.appPushToken), alerts);
-      if (status !== 200) console.warn('Work Focus notification returned APNs status %s.', status);
+      if (status !== 200) console.warn('Lockdown Mode notification returned APNs status %s.', status);
     } catch {
-      console.warn('Work Focus notification could not reach APNs.');
+      console.warn('Lockdown Mode notification could not reach APNs.');
     }
   }
 

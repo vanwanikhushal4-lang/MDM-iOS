@@ -167,20 +167,20 @@ See Apple’s [device-management command reference](https://support.apple.com/gu
 
 ## Local verification
 
-### Work Focus on a physical iPhone or iPad
+### Lockdown Mode on a physical iPhone or iPad
 
-The **VeloxWorkFocus** development scheme adds an on-device focus session. Sign the build with a development profile that includes Family Controls and install it over the existing agent. Open **Work Focus** at the bottom of the **Device** tab.
+The **VeloxWorkFocus** development scheme adds an on-device Lockdown Mode. Sign the build with a development profile that includes Family Controls and install it over the existing agent. Open **Lockdown Mode** at the bottom of the **Device** tab.
 
 1. In Headwind, open the device's **Work apps**, choose the apps, then select **Save work apps**. The same list appears in the iPhone app.
 2. Tap **Allow Screen Time** and approve access on the device. Tap **Choose Work Apps** and select Calendar, Files, Mail, Notes, Reminders, and Shortcuts.
-3. Tap **Start Focus** and confirm. Go to **Apps** and tap any of the six work app icons to open it directly. From the Home Screen, open Maps to see the system's Screen Time shield.
-4. Return to Velox and choose **End Focus** to restore access. The selected app list stays on the device.
+3. Tap **Turn on Lockdown Mode** and confirm. Go to **Apps** and tap any of the six work app icons to open it directly. From the Home Screen, open Maps to see the system's Screen Time shield.
+4. Return to Velox and choose **Turn off Lockdown Mode** to restore access. The selected app list stays on the device.
 
-Screen Time applies to eligible apps and exempts Velox so the user can end the session. Open **Work Focus** from the setup screen if the app is waiting for the server. Headwind's native MDM inventory and commands continue to use the enrolled profile. [Apple's application shielding settings](https://developer.apple.com/documentation/managedsettings/shieldsettings/applicationcategories-swift.property)
+Screen Time applies to eligible apps and exempts Velox so the user can end the session. Open **Lockdown Mode** from the setup screen if the app is waiting for the server. Headwind's native MDM inventory and commands continue to use the enrolled profile. [Apple's application shielding settings](https://developer.apple.com/documentation/managedsettings/shieldsettings/applicationcategories-swift.property)
 
-For the personal-device POC, set `VELOX_WORK_FOCUS_DEMO=1` on the staging service and use the **VeloxWorkFocus** build on each test iPhone. Save each phone’s work app list in Headwind first. On the iPhone, allow Screen Time, select the matching apps, tap **Confirm work apps**, then approve **Allow console control**. In Headwind, open that iPhone’s **Work apps** tab and use **Turn Focus on** or **Turn Focus off**. Keep Velox open during the demo so it can receive the request and acknowledge it on its next check-in. **Disconnect demo control** on the iPhone clears the app’s shields and withdraws device consent.
+For the personal-device POC, set `VELOX_WORK_FOCUS_DEMO=1` on the staging service and use the **VeloxWorkFocus** build on each test iPhone. Save each phone’s work app list in Headwind first. On the iPhone, allow Screen Time, select the matching apps, tap **Confirm work apps**, then approve **Allow console control**. In Headwind, open that iPhone’s **Work apps** tab and use **Turn on Lockdown Mode** or **Turn off Lockdown Mode**. Keep Velox open during the demo so it can receive the request and acknowledge it on its next check-in. **Disconnect demo control** on the iPhone clears the app’s shields and withdraws device consent.
 
-For the background demo, build **VeloxFocusAlerts** with development profiles for the app and its notification service extension. Enable Push Notifications for `com.velox.mdm.agent`. Set `VELOX_WORK_FOCUS_APNS_CERT` and `VELOX_WORK_FOCUS_APNS_KEY` to the PEM certificate and key for that app. In **Device → Work Focus**, tap **Allow Focus notifications** once. The notification extension checks the current command and posts the outcome to Headwind while Velox is in the background. The phone shows a notification when Focus changes. Headwind retries an unconfirmed alert once. With notification alerts disabled, the original silent push remains available and iOS may defer it.
+For the background demo, build **VeloxFocusAlerts** with development profiles for the app and its notification service extension. Enable Push Notifications for `com.velox.mdm.agent`. Set `VELOX_WORK_FOCUS_APNS_CERT` and `VELOX_WORK_FOCUS_APNS_KEY` to the PEM certificate and key for that app. In **Device → Lockdown Mode**, tap **Allow Lockdown Mode notifications** once. The notification extension checks the current command and posts the outcome to Headwind while Velox is in the background. The phone shows a notification when Lockdown Mode changes. Headwind retries an unconfirmed alert once. With notification alerts disabled, the original silent push remains available and iOS may defer it.
 
 Run `npm test` from [Server](Server) for HTTPS enrollment and MDM-protocol tests using generated certificates and simulated Apple Business and APNs responses. The tests exercise manual and automated profile issuance, Apple Business session rotation, managed agent provisioning, mutually authenticated commands, signed-in agent messaging, declarative synchronization, and retirement.
 

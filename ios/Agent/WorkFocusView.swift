@@ -46,7 +46,7 @@ struct WorkFocusView: View {
         reduceMotion ? nil : .spring(response: 0.46, dampingFraction: 0.82)
     }
     private var status: String {
-        if active { return ready ? "Focus active" : "Focus active · update selection" }
+        if active { return ready ? "Lockdown Mode on" : "Lockdown Mode on · update selection" }
         if !approved { return "Screen Time permission needed" }
         if !individualAppsOnly { return "Choose individual apps" }
         if count > WorkFocusSettings.maximum { return "Choose up to \(WorkFocusSettings.maximum) apps" }
@@ -69,7 +69,7 @@ struct WorkFocusView: View {
                 .frame(width: 53, height: 53)
                 .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 5) {
-                    Text("Work Focus").font(.title2.weight(.semibold))
+                    Text("Lockdown Mode").font(.title2.weight(.semibold))
                     Text(status).font(.subheadline).foregroundStyle(.white.opacity(0.83))
                         .contentTransition(.opacity)
                 }
@@ -83,11 +83,11 @@ struct WorkFocusView: View {
             Text(demoConsent != nil ? "Headwind controls this demo. Disconnect to restore access on this iPhone."
                  : demoDeviceID != nil ? "Match the work app list, then allow Headwind to start and end the demo."
                  : active && !ready
-                 ? "End Focus, then select the \(targetCount) apps shown in Work apps."
+                 ? "Turn off Lockdown Mode, then select the \(targetCount) apps shown in Work apps."
                  : !active && assignedCount != nil && count > targetCount
                  ? "Remove extra apps below until the selection matches Work apps."
-                 : active ? "Screen Time shields other eligible apps until you end focus."
-                 : "Start focus to keep the selected apps available and shield other eligible apps.")
+                 : active ? "Screen Time shields other eligible apps until you turn off Lockdown Mode."
+                 : "Turn on Lockdown Mode to keep the selected apps available and shield other eligible apps.")
                 .font(.subheadline).foregroundStyle(.white.opacity(0.85))
             if let error { InlineError(text: error) }
             if demoConsent != nil {
@@ -100,12 +100,12 @@ struct WorkFocusView: View {
                             onReportChanged()
                         }
                     } label: {
-                        focusButton("Allow Focus notifications", icon: "bell")
+                        focusButton("Allow Lockdown Mode notifications", icon: "bell")
                     }
                     .accessibilityIdentifier("work-focus-allow-alerts")
                     .transition(reduceMotion ? .identity : .opacity.combined(with: .offset(y: 6)))
                 } else if alertPermission == .denied {
-                    Text("Allow Velox notifications in Settings to receive Focus changes while this app is in the background.")
+                    Text("Allow Velox notifications in Settings to receive Lockdown Mode changes while this app is in the background.")
                         .font(.footnote)
                 }
 #endif
@@ -132,7 +132,7 @@ struct WorkFocusView: View {
                     }
                 }
                 Button(action: stop) {
-                    focusButton("End Focus", icon: "lock.open")
+                    focusButton("Turn off Lockdown Mode", icon: "lock.open")
                 }
                 .accessibilityIdentifier("work-focus-stop")
             } else if !approved {
@@ -163,7 +163,7 @@ struct WorkFocusView: View {
                     .transition(reduceMotion ? .identity : .opacity.combined(with: .offset(y: 8)))
                 } else if ready {
                     Button { confirming = true } label: {
-                        focusButton("Start Focus", icon: "lock")
+                        focusButton("Turn on Lockdown Mode", icon: "lock")
                     }
                     .accessibilityIdentifier("work-focus-start")
                     .transition(reduceMotion ? .identity : .opacity.combined(with: .offset(y: 8)))
@@ -194,19 +194,19 @@ struct WorkFocusView: View {
         .onChange(of: picking) { _, presented in
             if !presented && approved { saveSelection() }
         }
-        .confirmationDialog("Start Work Focus?", isPresented: $confirming, titleVisibility: .visible) {
-            Button("Start Focus", action: start)
+        .confirmationDialog("Turn on Lockdown Mode?", isPresented: $confirming, titleVisibility: .visible) {
+            Button("Turn on Lockdown Mode", action: start)
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("Your selected apps stay available. You can end focus from this screen at any time.")
+            Text("Your selected apps stay available. You can turn off Lockdown Mode from this screen at any time.")
         }
         .confirmationDialog("Confirm work apps?", isPresented: $confirmingAssignment, titleVisibility: .visible) {
             Button("Confirm match", action: confirmAssignment)
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("Confirm these are the apps you selected for Work Focus. Headwind will show the list as confirmed.\n\n\(assignedApps.map(\.name).joined(separator: ", "))")
+            Text("Confirm these are the apps you selected for Lockdown Mode. Headwind will show the list as confirmed.\n\n\(assignedApps.map(\.name).joined(separator: ", "))")
         }
-        .confirmationDialog("Allow Headwind to control Work Focus?", isPresented: $confirmingDemo, titleVisibility: .visible) {
+        .confirmationDialog("Allow Headwind to control Lockdown Mode?", isPresented: $confirmingDemo, titleVisibility: .visible) {
             Button("Allow console control") {
                 guard let demoDeviceID, selectionConfirmed, WorkFocusSettings.approved else { return }
                 WorkFocusSettings.enableDemoControl(deviceID: demoDeviceID)
@@ -243,7 +243,7 @@ struct WorkFocusView: View {
                                 .foregroundStyle(Palette.leaf)
                                 .frame(width: 44, height: 44)
                         }
-                        .accessibilityLabel("Remove from Work Focus")
+                        .accessibilityLabel("Remove from Lockdown Mode")
                     }
                 }
                 .frame(minHeight: 44)
@@ -307,7 +307,7 @@ struct WorkFocusView: View {
         let policy: ShieldSettings.ActivityCategoryPolicy<Application> = .all(except: selection.applicationTokens)
         store.shield.applicationCategories = policy
         active = store.shield.applicationCategories == policy
-        if !active { error = "Screen Time couldn’t apply this focus session." }
+        if !active { error = "Screen Time couldn’t turn on Lockdown Mode." }
         onReportChanged()
     }
 
@@ -321,7 +321,7 @@ struct WorkFocusView: View {
     private func stop() {
         store.clearAllSettings()
         active = store.shield.applicationCategories != nil
-        error = active ? "Screen Time hasn’t cleared the focus session. Try End Focus again." : nil
+        error = active ? "Screen Time hasn’t turned off Lockdown Mode. Try Turn off Lockdown Mode again." : nil
         if !active { confirmedRevision = "" }
         onReportChanged()
     }

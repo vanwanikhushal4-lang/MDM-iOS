@@ -49,7 +49,7 @@ final class FocusNotificationService: UNNotificationServiceExtension {
     @MainActor private func applyQueuedFocus() async {
         defer { finish() }
         guard let snapshot = FocusNotificationVault.read() else {
-            log.info("No opted-in Work Focus session in the shared keychain.")
+            log.info("No opted-in Lockdown Mode session in the shared keychain.")
             return
         }
         let client = AgentClient()
@@ -75,15 +75,15 @@ final class FocusNotificationService: UNNotificationServiceExtension {
             let result = report(commandID: command.id)
             _ = try await client.checkIn(snapshot.session, report: result)
             if command.enabled && result.workFocus.state == .active && snapshot.revision == status.workAppRevision {
-                finish(body: "Work Focus is on.")
+                finish(body: "Lockdown Mode is on.")
             } else if !command.enabled && result.workFocus.state == .off {
-                finish(body: "Work Focus is off.")
+                finish(body: "Lockdown Mode is off.")
             } else {
-                finish(body: "Work Focus couldn’t apply the change. Check the work apps in Velox MDM.")
+                finish(body: "Lockdown Mode couldn’t apply the change. Check the work apps in Velox MDM.")
             }
         } catch is CancellationError {
         } catch {
-            log.error("Could not check in for the Focus notification: \(error.localizedDescription, privacy: .private)")
+            log.error("Could not check in for the Lockdown Mode notification: \(error.localizedDescription, privacy: .private)")
         }
     }
 }
