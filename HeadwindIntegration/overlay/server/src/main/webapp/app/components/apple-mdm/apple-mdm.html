@@ -121,23 +121,31 @@
 
     <div class="apple-layout" ng-if="apple.mode === 'fleet'" aria-busy="{{ apple.busy }}">
         <aside class="apple-panel apple-fleet" aria-label="Apple fleet">
-            <div class="apple-fleet-heading">
-                <h2>Devices</h2><span>{{ apple.devices.length }}</span>
-            </div>
+            <h2 class="apple-fleet-heading">Devices</h2>
             <label for="apple-device-search" class="sr-only">Search devices</label>
             <input id="apple-device-search" class="form-control" type="search" ng-model="apple.deviceSearch"
                    placeholder="Search devices" ng-if="apple.devices.length">
-            <div class="apple-device-list" ng-if="apple.devices.length">
-                <button type="button" ng-repeat="row in apple.visibleDevices() track by row.id" class="apple-device"
-                        ng-class="{'is-selected': apple.device.deviceID === row.id}" ng-click="apple.select(row)"
-                        ng-attr-aria-pressed="{{ apple.device.deviceID === row.id }}" ng-disabled="apple.busy">
-                    <span class="glyphicon glyphicon-phone apple-fleet-icon" aria-hidden="true"></span>
-                    <span class="apple-fleet-device"><strong>{{ row.label }}</strong><small>{{ apple.enrollmentLabel(row.phase) }}</small></span>
-                </button>
+            <div class="apple-device-groups" ng-if="apple.visibleDevices().length">
+                <div ng-repeat="group in apple.deviceGroups track by group.id">
+                    <details class="apple-device-group" ng-if="apple.visibleDevices(group).length" ng-open="apple.isDeviceGroupOpen(group)">
+                        <summary>{{ apple.agentOnly && group.agentLabel || group.label }}</summary>
+                        <ul class="apple-device-list">
+                            <li ng-repeat="row in apple.visibleDevices(group) track by row.id">
+                                <button type="button" class="apple-device" ng-class="{'is-selected': apple.device.deviceID === row.id}"
+                                        ng-click="apple.select(row)" ng-attr-aria-pressed="{{ apple.device.deviceID === row.id }}" ng-disabled="apple.busy">
+                                    <span class="glyphicon glyphicon-phone apple-fleet-icon" aria-hidden="true"></span>
+                                    <span class="apple-fleet-device">
+                                        <strong>{{ row.label }}</strong>
+                                        <small ng-if="row.model || row.osVersion">{{ row.model }}<span ng-if="row.model && row.osVersion"> · </span>{{ row.osVersion }}</small>
+                                    </span>
+                                </button>
+                            </li>
+                        </ul>
+                    </details>
+                </div>
             </div>
             <p class="apple-muted" ng-if="apple.devices.length && !apple.visibleDevices().length">No devices match</p>
             <p class="apple-muted" ng-if="apple.devices.length === 0 && !apple.busy && !apple.error">No devices yet</p>
-            <label class="apple-fleet-archive" ng-if="apple.hasRetired()"><input type="checkbox" ng-model="apple.showRetired"> Show retired devices</label>
             <details class="apple-enrollment-menu" ng-open="apple.invitation">
                 <summary>{{ apple.agentOnly ? 'Pair a device' : 'Enroll a device' }}</summary>
                 <form ng-submit="apple.invite()" class="apple-inline">

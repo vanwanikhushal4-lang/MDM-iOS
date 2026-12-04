@@ -27,6 +27,11 @@
             activity: 'Activity', device: 'Device controls', 'work-data': 'Work data',
             assignments: 'Assignments', messages: 'Messages', updates: 'Software updates'
         };
+        vm.deviceGroups = [
+            { id: 'active', phases: ['enrolled', 'paired'], label: 'Enrolled devices', agentLabel: 'Paired devices' },
+            { id: 'pending', phases: ['pending'], label: 'Pending enrollment', agentLabel: 'Pending pairing' },
+            { id: 'retired', phases: ['retired'], label: 'Retired devices' }
+        ];
         vm.workAppPresets = [
             { name: 'Chrome', bundleID: 'com.google.chrome.ios', storeID: 535886823, userLicensed: true },
             { name: 'Outlook', bundleID: 'com.microsoft.Office.Outlook', storeID: 951937596, userLicensed: true }
@@ -268,15 +273,16 @@
             return api('GET', 'devices').then(function (items) { vm.devices = items; });
         }
 
-        vm.visibleDevices = function () {
+        vm.visibleDevices = function (group) {
             var query = (vm.deviceSearch || '').trim().toLowerCase();
             return vm.devices.filter(function (device) {
-                return (vm.showRetired || device.phase !== 'retired' || vm.device && vm.device.deviceID === device.id) &&
+                return (!group || group.phases.indexOf(device.phase) !== -1) &&
                     (!query || [device.label, device.model, device.osVersion].join(' ').toLowerCase().includes(query));
             });
         };
-        vm.hasRetired = function () {
-            return vm.devices.some(function (device) { return device.phase === 'retired'; });
+        vm.isDeviceGroupOpen = function (group) {
+            return group.id === 'active' || Boolean((vm.deviceSearch || '').trim()) ||
+                vm.device && group.phases.indexOf(vm.device.enrollment) !== -1;
         };
         vm.enrollmentLabel = function (phase) {
             return { enrolled: 'Enrolled', paired: 'Paired', pending: 'Awaiting enrollment', retired: 'Retired' }[phase] || phase;

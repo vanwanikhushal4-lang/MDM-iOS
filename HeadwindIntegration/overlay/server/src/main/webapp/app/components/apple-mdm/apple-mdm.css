@@ -38,7 +38,7 @@
 .apple-invite { padding: 10px 0 14px; }
 .apple-invite small { display: block; margin-top: 5px; }
 .apple-enrollment-qr { margin-top: 8px; border: 1px solid var(--apple-edge); border-radius: 8px; }
-.apple-device-list { margin: 12px 0; display: grid; gap: 4px; max-height: 25rem; overflow-y: auto; }
+.apple-device-list { margin: 8px 0 0; padding: 0; list-style: none; display: grid; gap: 4px; max-height: 25rem; overflow-y: auto; }
 .apple-device { display: flex; gap: 8px; align-items: center; width: 100%; min-height: 52px; padding: 8px; text-align: left; background: transparent; color: inherit; border: 1px solid transparent; border-radius: 8px; }
 .apple-device.is-selected, .apple-device:hover, .apple-state.state-enrolled { border-color: var(--apple-edge); background: var(--apple-selected); }
 .apple-state { border-radius: 8px; border: 1px solid var(--apple-edge); padding: 4px 8px; font-size: 12px; }
@@ -268,15 +268,15 @@
 }
 
 .apple-muted, .apple-mdm > .apple-heading p { color: var(--apple-muted); }
-.apple-fleet-heading, .apple-fleet-device { min-width: 0; }
-.apple-fleet-heading { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 12px; }
-.apple-fleet-heading h2 { margin: 0; font-size: 16px; }
-.apple-fleet-heading > span, .apple-fleet-device small { color: var(--apple-muted); }
+.apple-fleet-device { min-width: 0; }
+.apple-fleet .apple-fleet-heading { margin: 0 0 12px; font-size: 16px; }
+.apple-fleet-device small { color: var(--apple-muted); }
 .apple-fleet-device strong, .apple-fleet-device small { display: block; overflow-wrap: anywhere; }
 .apple-fleet-device strong { font-weight: 600; }
 .apple-fleet-icon { flex-shrink: 0; width: 16px; color: var(--apple-muted); }
-.apple-fleet-archive { display: flex; align-items: center; gap: 8px; margin: 12px 0; font-size: 12px; font-weight: 400; }
-.apple-fleet-archive input { margin: 0; }
+.apple-device-groups { display: grid; margin: 8px 0; }
+.apple-device-group > summary { cursor: pointer; min-height: 36px; padding: 8px 0; font-weight: 600; color: var(--apple-muted); }
+.apple-device-group[open] { margin-bottom: 4px; }
 .apple-enrollment-menu { border-top: 1px solid var(--apple-edge); padding-top: 12px; }
 .apple-enrollment-menu .apple-inline { flex-wrap: wrap; margin-top: 8px; }
 .apple-enrollment-menu .apple-inline button { width: 100%; white-space: normal; }
@@ -421,6 +421,7 @@
     .apple-secondary-tabs, .apple-app-extra, .apple-action-form, .apple-overview-status h3 > span {
         animation: apple-fleet-appear 260ms cubic-bezier(.2,.8,.25,1) both;
     }
+    .apple-device-group[open] .apple-device-list { animation: apple-inventory-appear 240ms cubic-bezier(.2,.8,.25,1) both; }
     .apple-overview-links button, .apple-action-choices button {
         animation: apple-fleet-appear 300ms cubic-bezier(.2,.8,.25,1) both;
     }
