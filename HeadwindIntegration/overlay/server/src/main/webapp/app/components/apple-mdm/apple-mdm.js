@@ -12,9 +12,21 @@
         vm.mode = 'fleet';
         vm.ade = { devices: [], enabled: null };
         vm.byod = { enabled: null, draft: { mode: 'ADDE' } };
-        vm.tab = 'commands';
+        vm.tab = 'overview';
         vm.devices = [];
         vm.form = {};
+        vm.commandGroup = 'Device';
+        vm.activityFilter = 'all';
+        vm.appFilter = 'all';
+        vm.appFilters = [
+            { id: 'all', label: 'All apps' }, { id: 'managed', label: 'Managed' },
+            { id: 'attention', label: 'Needs attention' }, { id: 'restricted', label: 'App access' }
+        ];
+        vm.tabNames = {
+            overview: 'Overview', apps: 'Apps', 'work-apps': 'Work apps', commands: 'Actions',
+            activity: 'Activity', device: 'Device controls', 'work-data': 'Work data',
+            assignments: 'Assignments', messages: 'Messages', updates: 'Software updates'
+        };
         vm.workAppPresets = [
             { name: 'Chrome', bundleID: 'com.google.chrome.ios', storeID: 535886823, userLicensed: true },
             { name: 'Outlook', bundleID: 'com.microsoft.Office.Outlook', storeID: 951937596, userLicensed: true }
@@ -136,6 +148,32 @@
         ].concat(vm.actions.filter(function (item) {
             return ['inventory', 'apps', 'effectiveRestrictions', 'restrictions'].indexOf(item.value) !== -1;
         }));
+        var commandGroups = {
+            Device: ['lock', 'restart', 'shutdown', 'lostMode', 'endLostMode', 'lostLocation', 'lostSound'],
+            Apps: ['installApp', 'installLicensedApp', 'setDeclarativeApp', 'removeDeclarativeApp', 'installAgent', 'removeApp',
+                'configureApp', 'blockMaps', 'allowMaps', 'installTeamInbox', 'removeTeamInbox'],
+            Policies: ['passcode', 'restrictions', 'kiosk', 'exitKiosk', 'homeScreenLayout', 'removeHomeScreenLayout',
+                'appAccess', 'removeAppAccess', 'installProfile', 'removeProfile'],
+            Reports: ['inventory', 'security', 'apps', 'profiles', 'certificates', 'effectiveRestrictions'],
+            'Reset and removal': ['clearPasscode', 'unenroll', 'erase', 'revoke']
+        };
+        var groupByAction = Object.create(null);
+        Object.keys(commandGroups).forEach(function (group) {
+            commandGroups[group].forEach(function (id) { groupByAction[id] = group; });
+        });
+        var commandLabels = {
+            workAppsPolicy: 'Apply work-app access policy', agentWorkAccess: 'Change work access in Velox',
+            declarative: 'Sync device policies', deviceAppAccess: 'Change app access',
+            simulatorAppAccess: 'Change app access', simulatorResult: 'Simulator result',
+            workDataPolicy: 'Update work data policy', location: 'Request device location'
+        };
+        vm.actions.concat(simulatorActions).forEach(function (item) { commandLabels[item.value] = item.label; });
+        var pendingCommandStates = ['licensing', 'queued', 'sent', 'deferred'];
+        var appStatusLabels = {
+            ManagedButUninstalled: 'Removed', Failed: 'Installation failed', UserRejected: 'Installation declined',
+            Prompting: 'Approval needed on device', PromptingForUpdate: 'Approve update on device',
+            NeedsRedemption: 'License needed', Unknown: 'Awaiting app report'
+        };
         var simulatorActionIDs = simulatorActions.map(function (item) { return item.value; });
         var simulatorRestrictionFields = ['managedToPersonal', 'personalToManaged'];
 
@@ -212,10 +250,14 @@
                     };
                     vm.form = {};
                     vm.action = null;
+                    vm.commandGroup = vm.availableCommandGroups()[0];
+                    vm.activityFilter = 'all';
                     vm.message = {};
                     vm.appDraft = {};
                     vm.resourceDraft = {};
                     vm.appSearch = '';
+                    vm.appFilter = 'all';
+                    vm.expandedApp = null;
                     vm.appBundleDraft = '';
                     vm.appRemoval = null;
                 }
@@ -225,6 +267,29 @@
         function refresh() {
             return api('GET', 'devices').then(function (items) { vm.devices = items; });
         }
+
+        vm.visibleDevices = function () {
+            var query = (vm.deviceSearch || '').trim().toLowerCase();
+            return vm.devices.filter(function (device) {
+                return (vm.showRetired || device.phase !== 'retired' || vm.device && vm.device.deviceID === device.id) &&
+                    (!query || [device.label, device.model, device.osVersion].join(' ').toLowerCase().includes(query));
+            });
+        };
+        vm.hasRetired = function () {
+            return vm.devices.some(function (device) { return device.phase === 'retired'; });
+        };
+        vm.enrollmentLabel = function (phase) {
+            return { enrolled: 'Enrolled', paired: 'Paired', pending: 'Awaiting enrollment', retired: 'Retired' }[phase] || phase;
+        };
+        vm.latestCheckIn = function () {
+            var mdm = vm.device.lastCheckIn;
+            var agent = vm.device.lastAgent;
+            if (!mdm) return agent;
+            return agent && Date.parse(agent) > Date.parse(mdm) ? agent : mdm;
+        };
+        vm.recentCheckIn = function () {
+            return Date.now() - Date.parse(vm.latestCheckIn()) < 15 * 60000;
+        };
 
         function loadADE(cursor) {
             return api('POST', 'ade/devices', cursor ? { cursor: cursor } : {}).then(function (page) {
@@ -262,7 +327,7 @@
             if (!device.deviceID) return;
             run(function () {
                 return refresh().then(function () { return show(device.deviceID, true); }).then(function () {
-                    vm.tab = 'commands';
+                    vm.selectTab('overview');
                     vm.mode = 'fleet';
                 });
             });
@@ -294,12 +359,8 @@
         };
         vm.select = function (row) {
             if (vm.busy) return;
-            vm.tab = 'commands';
             run(function () {
-                return show(row.id, true).then(function () {
-                    if (vm.isWorkEnrollment()) vm.tab = 'work-data';
-                    else if ((vm.device.assignedWorkApps || []).length) vm.tab = 'work-apps';
-                });
+                return show(row.id, true).then(function () { vm.selectTab('overview'); });
             });
         };
         vm.invite = function () {
@@ -307,7 +368,8 @@
                 return api('POST', 'invites', { label: vm.label }).then(function (invitation) {
                     vm.invitation = invitation;
                     vm.label = '';
-                    return refresh().then(function () { return show(invitation.id, true); });
+                    return refresh().then(function () { return show(invitation.id, true); })
+                        .then(function () { vm.selectTab('overview'); });
                 });
             });
         };
@@ -355,11 +417,14 @@
                 /^(iPhone|iPad) Simulator$/.test(vm.device.model ||
                     (vm.device.inventory && vm.device.inventory.ModelName) || ''));
         };
-        vm.tabs = function () {
-            if (vm.agentOnly) return ['commands', 'assignments', 'messages'];
-            if (vm.isWorkEnrollment()) return ['work-data', 'work-apps', 'apps', 'assignments', 'messages', 'commands'];
-            var tabs = ['work-apps', 'apps', 'commands', 'assignments', 'messages', 'device'];
-            if (!vm.isSimulator()) tabs.push('updates');
+        vm.primaryTabs = function () {
+            return vm.agentOnly ? ['overview', 'commands', 'activity'] :
+                ['overview', 'apps', 'work-apps', 'commands', 'activity'];
+        };
+        vm.moreTabs = function () {
+            var tabs = ['assignments', 'messages'];
+            if (vm.isWorkEnrollment()) tabs.unshift('work-data');
+            else if (!vm.agentOnly && !vm.isSimulator()) tabs.push('device', 'updates');
             return tabs;
         };
         vm.commandOptions = function () {
@@ -375,6 +440,57 @@
                 (!item.appLicensing || vm.device.appLicensing && vm.device.inventory && vm.device.inventory.SerialNumber) &&
                 (!item.declarativeApp || vm.device.declarativeAppsAvailable) &&
                 (!item.appSettings || vm.supportsAppSettings());
+        };
+        vm.availableCommandGroups = function () {
+            var actions = vm.commandOptions();
+            return Object.keys(commandGroups).filter(function (group) {
+                return actions.some(function (item) { return groupByAction[item.value] === group && vm.available(item); });
+            });
+        };
+        vm.actionsInGroup = function () {
+            return vm.commandOptions().filter(function (item) {
+                return groupByAction[item.value] === vm.commandGroup && vm.available(item);
+            });
+        };
+        vm.unavailableActions = function () {
+            return vm.commandOptions().filter(function (item) { return !vm.available(item); });
+        };
+        vm.chooseCommand = function (item) {
+            if (!vm.available(item)) return;
+            vm.action = item;
+            vm.commandGroup = groupByAction[item.value];
+            vm.changeAction();
+        };
+        vm.commandName = function (command) {
+            var parts = command.action.split(':');
+            var app = command.response && command.response.app;
+            var license = command.response && command.response.license;
+            var bundleID = app && app.bundleID || parts[1];
+            if (license) return 'Install licensed app ' + license.storeID;
+            if (bundleID) {
+                var match = vm.appRows.find(function (row) { return row.bundleID === bundleID; });
+                var prefix = { manageApp: 'Manage', updateApp: 'Update', catalog: 'Install' }[parts[0]];
+                if (prefix) return prefix + ' ' + (match ? match.name : bundleID);
+            }
+            return commandLabels[command.action] || command.action.replace(/([a-z])([A-Z])/g, '$1 $2')
+                .replace(/^./, function (letter) { return letter.toUpperCase(); });
+        };
+        vm.commandState = function (state) {
+            return {
+                licensing: 'Waiting for Apple license', queued: 'Queued', sent: 'Waiting for device',
+                deferred: 'Device asked to retry', acknowledged: 'Device acknowledged', error: 'Failed',
+                cancelled: 'Cancelled', removed: 'Removed'
+            }[state] || state;
+        };
+        vm.pendingCommands = function () {
+            return (vm.device.commands || []).filter(function (command) {
+                return pendingCommandStates.indexOf(command.state) !== -1;
+            });
+        };
+        vm.visibleActivity = function () {
+            if (vm.activityFilter === 'pending') return vm.pendingCommands();
+            var commands = vm.device.commands || [];
+            return vm.activityFilter === 'failed' ? commands.filter(function (command) { return command.state === 'error'; }) : commands;
         };
         vm.visibleFields = function () {
             if (!vm.action) return [];
@@ -519,7 +635,8 @@
                 var manageable = app.installed || app.managedState === 'Managed' || app.declarativeManaged;
                 app.canRestrict = (manageable && blockable.indexOf(id) !== -1) || (device.appLaunchAvailable &&
                     (manageable || app.blocked || policy && (policy.requested || app.pendingAccess)));
-                app.status = app.declarativeStatus || app.managedState || (app.installed ? 'Installed' : app.assignment ? 'Available' : 'Inventory unavailable');
+                app.status = app.declarativeStatus || appStatusLabels[app.managedState] || app.managedState ||
+                    (app.installed ? 'Installed' : app.assignment ? 'Available' : 'Inventory unavailable');
                 var request = app.managementRequest;
                 app.managementQueued = request && ['queued', 'sent', 'deferred'].indexOf(request.state) !== -1;
                 var response = request && request.response && request.response.app;
@@ -531,7 +648,7 @@
                 app.canManage = eligible && app.managedState !== 'Managed' && !app.awaitingConsent && !app.managementQueued;
                 app.canUpdate = eligible && app.managedState === 'Managed' && !app.managementQueued;
                 if (app.managementQueued) app.status = request.action.indexOf('updateApp:') === 0 ? 'Update queued' : 'Management queued';
-                else if (app.awaitingConsent) app.status = 'Waiting for iPhone confirmation';
+                else if (app.awaitingConsent) app.status = 'Approve management on device';
                 else if (app.managedState !== 'Managed' && (app.managedState === 'ManagementRejected' || response && response.state === 'ManagementRejected')) {
                     app.status = 'Management declined';
                 } else if (app.managedState !== 'Managed' && request && (request.state === 'error' || response && response.rejection)) {
@@ -553,11 +670,29 @@
                 } else if (app.blocked) {
                     app.accessStatus = 'Launch blocked';
                 }
+                app.managed = app.declarativeManaged || app.managedState === 'Managed';
+                app.needsAttention = !!(app.awaitingConsent || app.managementQueued || app.managementError ||
+                    app.pendingAccess || /failed|declined|pending|rejected|approv|needed|installing|updating/i.test(app.status) ||
+                    /failed|rejected|waiting/i.test(app.accessStatus || ''));
                 return app;
             }).sort(function (a, b) {
                 return Number(!!b.assignment) - Number(!!a.assignment) || a.name.localeCompare(b.name);
             });
         }
+        vm.visibleApps = function () {
+            var query = (vm.appSearch || '').trim().toLowerCase();
+            return vm.appRows.filter(function (app) {
+                var matches = vm.appFilter === 'all' || vm.appFilter === 'managed' && app.managed ||
+                    vm.appFilter === 'attention' && app.needsAttention ||
+                    vm.appFilter === 'restricted' && !!app.accessStatus;
+                return matches && (!query || (app.name + ' ' + app.bundleID).toLowerCase().includes(query));
+            });
+        };
+        vm.toggleApp = function (app) {
+            vm.expandedApp = vm.expandedApp === app.bundleID ? null : app.bundleID;
+            vm.appRemoval = null;
+            vm.appSettingsDraft = null;
+        };
 
         function refreshSimulatorApps(id) {
             var action = { action: 'apps' };
@@ -621,6 +756,7 @@
 
         vm.selectTab = function (tab) {
             vm.tab = tab;
+            vm.showMoreTabs = vm.moreTabs().indexOf(tab) !== -1;
             vm.appRemoval = null;
             vm.appSettingsDraft = null;
             vm.showWorkAppPresets = false;
@@ -656,6 +792,9 @@
         };
         function pendingFleetDevice() {
             if (closed || vm.mode !== 'fleet' || !vm.device) return;
+            if (vm.tab === 'overview' && ['paired', 'enrolled', 'pending'].indexOf(vm.device.enrollment) !== -1) {
+                return vm.device.deviceID;
+            }
             if (vm.tab === 'work-data' && (vm.device.enrollment === 'pending' || vm.workDataState() === 'Awaiting iPhone' ||
                 vm.workRemovalPending())) {
                 return vm.device.deviceID;
@@ -666,10 +805,8 @@
                 (vm.device.workAppSettings || []).some(function (setting) {
                     return ['queued', 'sent', 'deferred'].indexOf(setting.state) !== -1;
                 }))) return vm.device.deviceID;
-            if (vm.tab === 'commands' && !vm.agentOnly && vm.device.enrollment === 'enrolled' &&
-                (vm.device.commands.some(function (command) {
-                    return ['licensing', 'queued', 'sent'].indexOf(command.state) !== -1;
-                }) || (vm.device.declarativeApps || []).some(function (app) {
+            if ((vm.tab === 'activity' || vm.tab === 'commands' && vm.isSimulator()) && vm.device.enrollment !== 'retired' &&
+                (vm.pendingCommands().length || (vm.device.declarativeApps || []).some(function (app) {
                     var current = Date.now() - Date.parse(app.updated) < 5 * 60000;
                     var state = app.status && app.status.state;
                     return current && (['pending', 'withdrawing'].indexOf(app.configurationState) !== -1 ||
@@ -687,7 +824,7 @@
                 return show(deviceID, false).catch(angular.noop).finally(function () {
                     if (!fleetPollTimer && pendingFleetDevice() === deviceID) pollFleetDevice(deviceID);
                 });
-            }, 3000);
+            }, vm.tab === 'overview' ? 12000 : 3000);
         }
         function stopFleetPolling() {
             if (fleetPollTimer) $timeout.cancel(fleetPollTimer);
@@ -776,9 +913,8 @@
         };
         vm.openDeviceControl = function (control) {
             if (vm.controlAvailability(control) !== 'Available') return;
-            vm.action = vm.actions.find(function (item) { return item.value === control.command; });
-            vm.changeAction();
-            vm.tab = 'commands';
+            vm.chooseCommand(vm.actions.find(function (item) { return item.value === control.command; }));
+            vm.selectTab('commands');
         };
         vm.openAppConfiguration = function (app) {
             if (vm.isSimulator() || vm.device.enrollment !== 'enrolled' || app.managedState !== 'Managed') return;
@@ -794,9 +930,9 @@
                 };
                 return;
             }
-            vm.action = vm.actions.find(function (item) { return item.value === 'configureApp'; });
-            vm.form = { bundleID: app.bundleID };
-            vm.tab = 'commands';
+            vm.chooseCommand(vm.actions.find(function (item) { return item.value === 'configureApp'; }));
+            vm.form.bundleID = app.bundleID;
+            vm.selectTab('commands');
         };
         function workAppSetting(bundleID) {
             return (vm.device.workAppSettings || []).find(function (setting) { return setting.bundleID === bundleID; });
@@ -830,9 +966,9 @@
         };
         vm.openAppWithdrawal = function (app) {
             if (!app.declarativeAssignment || !app.declarativeAssignment.payload) return;
-            vm.action = vm.actions.find(function (item) { return item.value === 'removeDeclarativeApp'; });
-            vm.form = { bundleID: app.bundleID };
-            vm.tab = 'commands';
+            vm.chooseCommand(vm.actions.find(function (item) { return item.value === 'removeDeclarativeApp'; }));
+            vm.form.bundleID = app.bundleID;
+            vm.selectTab('commands');
         };
         vm.refreshApps = function () {
             var id = vm.device.deviceID;
@@ -953,7 +1089,8 @@
                     vm.action.value === 'installAgent' ? '/install-agent' : '/commands';
                 return api('POST', devicePath() + route, payload).then(function () {
                     vm.notice = route === '/revoke' ? 'Server access revoked.' : selected.appLicensing ?
-                        'License request queued. Installation starts after Apple confirms the assignment.' : 'Command queued for Apple delivery.';
+                        'License request queued. Installation starts after Apple confirms the assignment.' :
+                        '“' + selected.label + '” queued. Check Activity for the device reply.';
                     vm.form = {};
                     vm.action = null;
                     return vm.device && refresh().then(function () { return show(vm.device.deviceID, false); });
@@ -1040,12 +1177,15 @@
                 vm.agentOnly = status.agentOnly === true;
                 return refresh();
             }).then(function () {
-                if (vm.devices.some(function (device) { return device.id === selectedDevice; })) {
-                    return show(selectedDevice, true).then(function () {
-                        if (vm.device && vm.tabs().indexOf(selectedTab) !== -1) vm.tab = selectedTab;
-                        else if (vm.isWorkEnrollment()) vm.tab = 'work-data';
-                    });
-                }
+                var device = vm.devices.find(function (row) { return row.id === selectedDevice; }) ||
+                    vm.devices.find(function (row) { return row.phase === 'enrolled' || row.phase === 'paired'; }) ||
+                    vm.devices.find(function (row) { return row.phase === 'pending'; });
+                if (!device) return;
+                return show(device.id, true).then(function () {
+                    if (device.id === selectedDevice && vm.primaryTabs().concat(vm.moreTabs()).indexOf(selectedTab) !== -1) {
+                        vm.selectTab(selectedTab);
+                    }
+                });
             });
         });
         $scope.$on('$destroy', function () {
