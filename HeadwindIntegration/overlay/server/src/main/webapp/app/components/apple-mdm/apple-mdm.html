@@ -252,8 +252,14 @@
                         <h3>Apps</h3>
                         <p ng-if="apple.device.lastAppInventory">Reported {{ apple.device.lastAppInventory | date:'short' }}</p>
                     </div>
-                    <button type="button" class="btn btn-default" ng-click="apple.refreshApps()"
-                            ng-disabled="apple.busy || apple.device.enrollment !== 'enrolled'">Refresh apps</button>
+                    <div class="apple-app-buttons">
+                        <button type="button" class="btn btn-default" ng-if="apple.appSelection || apple.canSelectApps()"
+                                ng-click="apple.toggleAppSelection()" ng-disabled="apple.busy">
+                            {{ apple.appSelection ? 'Cancel selection' : 'Manage multiple' }}
+                        </button>
+                        <button type="button" class="btn btn-default" ng-click="apple.refreshApps()"
+                                ng-disabled="apple.busy || apple.device.enrollment !== 'enrolled'">Refresh apps</button>
+                    </div>
                 </div>
                 <div class="apple-app-toolbar">
                     <label for="apple-app-search" class="sr-only">Find an app</label>
@@ -261,7 +267,44 @@
                     <div class="apple-segments" role="group" aria-label="Filter apps">
                         <button type="button" ng-repeat="filter in apple.appFilters track by filter.id"
                                 ng-attr-aria-pressed="{{ apple.appFilter === filter.id }}" ng-click="apple.appFilter = filter.id">{{ filter.label }}</button>
+                        <button type="button" ng-if="apple.appBatch && !apple.appSelection"
+                                ng-attr-aria-pressed="{{ apple.appFilter === 'batch' }}" ng-click="apple.appFilter = 'batch'">Latest batch</button>
                     </div>
+                </div>
+                <div class="apple-app-bulk" ng-if="apple.appSelection && (!apple.appBatch || apple.appBatch.processed === apple.appBatch.total)">
+                    <strong role="status">{{ apple.selectedManageableApps().length }} selected</strong>
+                    <div class="apple-app-buttons">
+                        <button type="button" class="btn btn-default btn-sm" ng-click="apple.selectShownApps()"
+                                ng-disabled="apple.busy">Select all shown</button>
+                        <button type="button" class="btn btn-primary btn-sm" ng-click="apple.manageSelectedApps()"
+                                ng-disabled="apple.busy || !apple.selectedManageableApps().length">Manage selected</button>
+                    </div>
+                </div>
+                <div class="apple-app-bulk" ng-if="apple.appBatch && (!apple.appSelection || apple.appBatch.processed < apple.appBatch.total)">
+                    <div role="status" aria-atomic="true">
+                        <strong>{{ apple.appBatch.sent }} of {{ apple.appBatch.total }} requests sent</strong>
+                        <span ng-if="apple.appBatch.processed > apple.appBatch.sent"> · {{ apple.appBatch.processed - apple.appBatch.sent }} unconfirmed</span>
+                        <p ng-if="apple.appBatch.sent && apple.appBatch.processed === apple.appBatch.total && !apple.device.supervised">
+                            Tap Manage for each prompt on {{ apple.device.label }}.
+                        </p>
+                    </div>
+                    <button type="button" class="btn btn-default btn-sm" ng-if="apple.appBatch.sent && apple.appBatch.processed === apple.appBatch.total"
+                            ng-click="apple.checkManagedApps()" ng-disabled="apple.busy || apple.checkingManagedApps() || apple.device.enrollment !== 'enrolled'">
+                        {{ apple.checkingManagedApps() ? 'Checking…' : 'Check approvals' }}
+                    </button>
+                    <div class="apple-app-bulk-progress" role="progressbar" aria-label="Requests processed"
+                         aria-valuemin="0" ng-attr-aria-valuemax="{{ apple.appBatch.total }}" ng-attr-aria-valuenow="{{ apple.appBatch.processed }}">
+                        <span ng-style="{'transform': 'scaleX(' + apple.appBatch.processed / apple.appBatch.total + ')'}"></span>
+                    </div>
+                    <details class="apple-app-bulk-errors" ng-if="apple.appBatch.errors.length">
+                        <summary>View unconfirmed requests</summary>
+                        <ul>
+                            <li ng-repeat="error in apple.appBatch.errors track by error.app.bundleID">
+                                <span apple-app-icon="error.app" apple-icon-url="apple.appIcon(error.app)"></span>
+                                <div><strong>{{ error.app.name }}</strong><p>{{ error.message }}</p></div>
+                            </li>
+                        </ul>
+                    </details>
                 </div>
                 <button ng-if="apple.isWorkEnrollment() && apple.device.enrollment === 'enrolled'" class="btn btn-primary"
                         type="button" ng-attr-aria-expanded="{{ apple.showWorkAppPresets }}"
@@ -282,8 +325,12 @@
                 <p class="apple-empty-state" ng-if="!apple.appRows.length && !apple.busy">No apps reported yet. Refresh apps to request an inventory.</p>
                 <p class="apple-empty-state" ng-if="apple.appRows.length && !apple.visibleApps().length">No apps match these filters</p>
                 <div class="apple-app-list apple-inventory" ng-if="apple.visibleApps().length" ng-attr-aria-busy="{{ apple.busy }}">
-                    <article class="apple-app-card" ng-repeat="app in apple.visibleApps() track by app.bundleID">
+                    <article class="apple-app-card" ng-repeat="app in apple.visibleApps() track by app.bundleID"
+                             ng-class="{'apple-app-selected': apple.appSelection[app.bundleID] && app.canManage}">
                         <div class="apple-app-title">
+                            <input class="apple-app-picker" type="checkbox" ng-if="apple.appSelection && app.canManage"
+                                   ng-model="apple.appSelection[app.bundleID]" ng-disabled="apple.busy"
+                                   ng-attr-aria-label="Select {{ app.name }}">
                             <span apple-app-icon="app" apple-icon-url="apple.appIcon(app)"></span>
                             <div>
                                 <h4>{{ app.name }}</h4>
@@ -301,7 +348,7 @@
                                     ng-attr-aria-label="{{ apple.checkingManagedApps() ? 'Checking' : 'Check status of' }} {{ app.name }}">
                                 {{ apple.checkingManagedApps() ? 'Checking…' : 'Check status' }}
                             </button>
-                            <button type="button" class="btn btn-primary btn-sm" ng-if="app.canManage"
+                            <button type="button" class="btn btn-primary btn-sm" ng-if="app.canManage && !apple.appSelection"
                                     ng-disabled="apple.busy" ng-click="apple.appCommand(app, 'manage')"
                                     ng-attr-aria-label="Manage {{ app.name }}">Manage</button>
                             <button type="button" class="btn btn-primary btn-sm" ng-if="app.assignment && app.status === 'Available'"

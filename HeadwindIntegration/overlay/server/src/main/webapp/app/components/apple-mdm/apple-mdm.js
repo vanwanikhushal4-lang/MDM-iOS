@@ -23,7 +23,7 @@
                 scope.$on('$destroy', function () { icon.removeEventListener('load', artworkLoaded, true); });
             }
         };
-    }).controller('AppleMdmController', function ($scope, $http, $location, $timeout, $document, $injector) {
+    }).controller('AppleMdmController', function ($scope, $http, $location, $timeout, $document, $injector, $q) {
         var vm = this;
         var bundledIcons = $injector.has('appleBundledAppIcons') ? $injector.get('appleBundledAppIcons') : {};
         var base = 'rest/private/apple-mdm/';
@@ -307,6 +307,8 @@
                     vm.resourceDraft = {};
                     vm.appSearch = '';
                     vm.appFilter = 'all';
+                    vm.appSelection = null;
+                    vm.appBatch = null;
                     vm.expandedApp = null;
                     vm.appBundleDraft = '';
                     vm.appRemoval = null;
@@ -567,7 +569,8 @@
                 app.name = item.name;
                 app.version = item.version;
                 app.installed = true;
-                app.storeManagedCandidate = !!(item.storeApp || item.deviceLicensed) && !item.unavailable;
+                // Newer iOS reports the App Store itself as store-vendable in inventory.
+                app.storeManagedCandidate = !!(item.storeApp || item.deviceLicensed) && !item.unavailable && item.bundleID !== 'com.apple.AppStore';
             });
             (device.catalog || []).forEach(function (item) {
                 var app = row(item.bundleID);
@@ -664,7 +667,8 @@
             return vm.appRows.filter(function (app) {
                 var matches = vm.appFilter === 'all' || vm.appFilter === 'managed' && app.managed ||
                     vm.appFilter === 'attention' && app.needsAttention ||
-                    vm.appFilter === 'restricted' && !!app.accessStatus;
+                    vm.appFilter === 'restricted' && !!app.accessStatus ||
+                    vm.appFilter === 'batch' && vm.appBatch && vm.appBatch.bundleIDs.has(app.bundleID);
                 return matches && (!query || (app.name + ' ' + app.bundleID).toLowerCase().includes(query));
             });
         };
@@ -977,6 +981,51 @@
             var id = vm.device.deviceID;
             return run(function () {
                 return queueAppCommand(id, { action: 'apps' }).then(function () { return show(id, false); });
+            });
+        };
+        vm.canSelectApps = function () {
+            return vm.device.enrollment === 'enrolled' && vm.appRows.some(function (app) { return app.canManage; });
+        };
+        vm.toggleAppSelection = function () {
+            vm.appSelection = vm.appSelection ? null : Object.create(null);
+            if (vm.appSelection) vm.appFilter = 'all';
+        };
+        vm.selectShownApps = function () {
+            vm.visibleApps().forEach(function (app) {
+                if (app.canManage) vm.appSelection[app.bundleID] = true;
+            });
+        };
+        vm.selectedManageableApps = function () {
+            if (!vm.appSelection) return [];
+            return vm.appRows.filter(function (app) { return app.canManage && vm.appSelection[app.bundleID]; });
+        };
+        vm.manageSelectedApps = function () {
+            var apps = vm.selectedManageableApps();
+            if (!apps.length || vm.device.enrollment !== 'enrolled') return;
+            var id = vm.device.deviceID;
+            run(function () {
+                var batch = vm.appBatch = {
+                    bundleIDs: new Set(apps.map(function (app) { return app.bundleID; })),
+                    total: apps.length,
+                    processed: 0,
+                    sent: 0,
+                    errors: []
+                };
+                return apps.reduce(function (work, app) {
+                    return work.then(function () {
+                        return queueAppCommand(id, { action: 'manageApp', bundleID: app.bundleID }).then(function () {
+                            batch.sent++;
+                        }, function (response) {
+                            batch.errors.push({ app: app, message: (response.data && response.data.error) || 'Request not confirmed.' });
+                        }).finally(function () { batch.processed++; });
+                    });
+                }, $q.when()).then(function () {
+                    if (closed) return;
+                    vm.appSelection = null;
+                    vm.appFilter = 'batch';
+                    vm.appSearch = '';
+                    return show(id, false);
+                });
             });
         };
         vm.appCommand = function (app, operation) {
