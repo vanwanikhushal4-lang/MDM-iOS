@@ -1,4 +1,12 @@
-<section class="apple-mdm" ng-controller="AppleMdmController as apple">
+<div ng-controller="AppleMdmController as apple">
+<section class="apple-mdm" ng-if="!apple.consoleReady" aria-label="Apple devices update">
+    <div class="apple-panel" role="status">
+        <h2>Apple devices has been updated</h2>
+        <p>Reload the console to open the device list and actions.</p>
+        <a class="btn btn-primary" target="_self" href="./?apple-console=reload#/apple-devices">Reload Apple devices</a>
+    </div>
+</section>
+<section class="apple-mdm" ng-if="apple.consoleReady">
     <header class="apple-heading">
         <div>
             <h1>{{ apple.agentOnly ? 'Velox app connections' : 'Apple devices' }}</h1>
@@ -144,7 +152,7 @@
                     </details>
                 </div>
             </div>
-            <p class="apple-muted" ng-if="apple.devices.length && !apple.visibleDevices().length">No devices match</p>
+            <p class="apple-muted" ng-if="apple.hasDeviceSearch() && !apple.visibleDevices().length">No devices match</p>
             <p class="apple-muted" ng-if="apple.devices.length === 0 && !apple.busy && !apple.error">No devices yet</p>
             <details class="apple-enrollment-menu" ng-open="apple.invitation">
                 <summary>{{ apple.agentOnly ? 'Pair a device' : 'Enroll a device' }}</summary>
@@ -752,3 +760,4 @@
         </article>
     </div>
 </section>
+</div>

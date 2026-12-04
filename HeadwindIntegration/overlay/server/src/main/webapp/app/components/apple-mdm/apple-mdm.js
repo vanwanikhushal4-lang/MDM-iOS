@@ -9,6 +9,7 @@
         var selection = 0;
         var closed = false;
         var fleetPollTimer;
+        vm.consoleReady = true;
         vm.mode = 'fleet';
         vm.ade = { devices: [], enabled: null };
         vm.byod = { enabled: null, draft: { mode: 'ADDE' } };
@@ -280,8 +281,11 @@
                     (!query || [device.label, device.model, device.osVersion].join(' ').toLowerCase().includes(query));
             });
         };
+        vm.hasDeviceSearch = function () {
+            return Boolean((vm.deviceSearch || '').trim());
+        };
         vm.isDeviceGroupOpen = function (group) {
-            return group.id === 'active' || Boolean((vm.deviceSearch || '').trim()) ||
+            return group.id === 'active' || vm.hasDeviceSearch() ||
                 vm.device && group.phases.indexOf(vm.device.enrollment) !== -1;
         };
         vm.enrollmentLabel = function (phase) {

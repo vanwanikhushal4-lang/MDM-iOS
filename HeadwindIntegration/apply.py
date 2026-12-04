@@ -6,6 +6,8 @@ import hashlib
 import json
 import re
 
+from console_assets import SCRIPT, STYLES, TEMPLATE, bundle_controller, normalize_content_template, version_index
+
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("headwind", type=Path)
 args = parser.parse_args()
@@ -224,6 +226,8 @@ for path in overlay.rglob("*"):
     relative = path.relative_to(overlay)
     target = root / relative
     content = path.read_bytes()
+    if relative.as_posix() == f"{web}/{SCRIPT}":
+        content = bundle_controller(content, (overlay / web / TEMPLATE).read_bytes())
     checksum = hashlib.sha256(content).hexdigest()
     if target.exists():
         current = hashlib.sha256(target.read_bytes()).hexdigest()
@@ -232,16 +236,12 @@ for path in overlay.rglob("*"):
     module[target] = content
     checksums[relative.as_posix()] = checksum
 
-for relative, assets in (
-    (web + "/index.html", ("apple-mdm.js", "apple-mdm.css")),
-    (web + "/app/components/main/view/content.html", ("apple-mdm.html",)),
-):
-    path = root / relative
-    text = replacements.get(path, path.read_text())
-    for asset in assets:
-        url = f"app/components/apple-mdm/{asset}"
-        text = text.replace(url, f"{url}?v={checksums[f'{web}/{url}'][:12]}")
-    replacements[path] = text
+index = root / web / "index.html"
+replacements[index] = version_index(
+    replacements.get(index, index.read_text()), module[root / web / SCRIPT], module[root / web / STYLES]
+)
+content = root / web / "app/components/main/view/content.html"
+replacements[content] = normalize_content_template(replacements.get(content, content.read_text()))
 
 for path, text in replacements.items():
     path.write_text(text)
