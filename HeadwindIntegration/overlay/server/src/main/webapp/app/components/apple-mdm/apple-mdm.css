@@ -275,7 +275,7 @@
 .apple-fleet-device strong { font-weight: 600; }
 .apple-fleet-icon { flex-shrink: 0; width: 16px; color: var(--apple-muted); }
 .apple-device-groups { display: grid; margin: 8px 0; }
-.apple-device-group > summary { cursor: pointer; min-height: 36px; padding: 8px 0; font-weight: 600; color: var(--apple-muted); }
+.apple-device-group > summary { display: list-item; cursor: pointer; min-height: 36px; padding: 8px 0; font-weight: 600; color: var(--apple-muted); }
 .apple-device-group[open] { margin-bottom: 4px; }
 .apple-enrollment-menu { border-top: 1px solid var(--apple-edge); padding-top: 12px; }
 .apple-enrollment-menu .apple-inline { flex-wrap: wrap; margin-top: 8px; }
