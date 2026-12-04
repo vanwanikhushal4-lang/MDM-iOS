@@ -1,6 +1,7 @@
 #if VELOX_WORK_FOCUS_NOTICE
 import FamilyControls
 import Foundation
+import ManagedSettings
 import Security
 
 struct FocusNotificationState: Codable {
@@ -9,6 +10,7 @@ struct FocusNotificationState: Codable {
     let deviceID: String
     let revision: String?
     let selection: FamilyActivitySelection
+    var installedApps: [String: ApplicationToken]? = nil
 }
 
 enum FocusNotificationVault {

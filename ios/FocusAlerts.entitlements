@@ -6,6 +6,8 @@
     <string>development</string>
     <key>com.apple.developer.family-controls</key>
     <true/>
+    <key>com.apple.developer.family-controls.app-and-website-usage</key>
+    <true/>
     <key>keychain-access-groups</key>
     <array>
         <string>$(AppIdentifierPrefix)com.velox.mdm.agent</string>

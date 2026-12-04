@@ -14,6 +14,7 @@ struct WorkFocusReport: Encodable, Sendable {
     var appPushToken: String? = nil
     var focusAlerts: Bool? = nil
     var notificationConfirmed: Bool? = nil
+    var consoleApps: Bool? = nil
 }
 
 struct WorkFocusCommand: Codable, Sendable {
@@ -36,7 +37,80 @@ enum WorkFocusSettings {
     static var focusAlerts = false
 #endif
 
-    static var approved: Bool { AuthorizationCenter.shared.authorizationStatus == .approved }
+    static var approved: Bool {
+        let authorization = AuthorizationCenter.shared.authorizationStatus
+        if #available(iOS 26.4, *), authorization == .approvedWithDataAccess { return true }
+        return authorization == .approved
+    }
+
+#if VELOX_WORK_FOCUS_NOTICE
+    static var dataAccess: Bool {
+        if #available(iOS 26.4, *) {
+            return AuthorizationCenter.shared.authorizationStatus == .approvedWithDataAccess
+        }
+        return false
+    }
+
+    static func installedApps() async throws -> [String: ApplicationToken] {
+        guard #available(iOS 26.4, *), dataAccess else { throw CocoaError(.featureUnsupported) }
+        let applications = try await FamilyActivityData.shared.installedApplications
+        var tokens: [String: ApplicationToken] = [:]
+        for application in applications {
+            if let identifier = application.bundleIdentifier, let token = application.token {
+                tokens[identifier.lowercased()] = token
+            }
+        }
+        return tokens
+    }
+
+    static var consoleAppSnapshot: FocusNotificationState? {
+        guard dataAccess, let snapshot = FocusNotificationVault.read(), snapshot.installedApps != nil,
+              UserDefaults.standard.string(forKey: demoConsentKey) == snapshot.consent else { return nil }
+        return snapshot
+    }
+
+    static func enableConsoleApps(session: Session, deviceID: String, apps: [String: ApplicationToken]) -> Bool {
+        guard dataAccess, !apps.isEmpty else { return false }
+        let consent = UUID().uuidString.lowercased()
+        guard FocusNotificationVault.save(.init(session: session, consent: consent, deviceID: deviceID,
+            revision: nil, selection: FamilyActivitySelection(includeEntireCategory: false), installedApps: apps)) else { return false }
+        store.clearAllSettings()
+        UserDefaults.standard.set(deviceID, forKey: demoDeviceKey)
+        UserDefaults.standard.set(consent, forKey: demoConsentKey)
+        return true
+    }
+
+    static func refreshConsoleApps() async {
+        guard let snapshot = consoleAppSnapshot,
+              let apps = try? await installedApps(), !apps.isEmpty, !Task.isCancelled,
+              var current = consoleAppSnapshot, current.consent == snapshot.consent,
+              current.session == snapshot.session, current.installedApps != apps else { return }
+        current.installedApps = apps
+        _ = FocusNotificationVault.save(current)
+    }
+
+    static func apply(_ command: WorkFocusCommand, status: DeviceStatus, snapshot: FocusNotificationState) -> FocusNotificationState {
+        guard let installedApps = snapshot.installedApps else {
+            apply(command, selection: snapshot.selection, confirmedRevision: snapshot.revision, revision: status.workAppRevision)
+            return snapshot
+        }
+        guard command.enabled else {
+            store.clearAllSettings()
+            return snapshot
+        }
+        guard let revision = status.workAppRevision, revision == command.revision,
+              let workApps = status.assignedWorkApps, (1...maximum).contains(workApps.count) else { return snapshot }
+        let tokens = Set(workApps.compactMap { installedApps[$0.id.lowercased()] })
+        guard tokens.count == workApps.count else { return snapshot }
+        var selection = FamilyActivitySelection(includeEntireCategory: false)
+        selection.applicationTokens = tokens
+        let updated = FocusNotificationState(session: snapshot.session, consent: snapshot.consent, deviceID: snapshot.deviceID,
+            revision: revision, selection: selection, installedApps: installedApps)
+        guard FocusNotificationVault.save(updated) else { return snapshot }
+        store.shield.applicationCategories = .all(except: tokens)
+        return updated
+    }
+#endif
 
     static func savedSelection() -> FamilyActivitySelection {
         if let data = UserDefaults.standard.data(forKey: selectionKey),
@@ -57,8 +131,15 @@ enum WorkFocusSettings {
 
     static func report(commandID: String? = nil) -> WorkFocusReport {
         guard approved else { return .init(state: .permissionRequired) }
-        let active = isApplied(savedSelection())
         let consent = UserDefaults.standard.string(forKey: demoConsentKey)
+#if VELOX_WORK_FOCUS_NOTICE
+        if let snapshot = consoleAppSnapshot {
+            return .init(state: isApplied(snapshot.selection) ? .active : .off,
+                         confirmedRevision: snapshot.revision, demoConsent: consent, appliedCommandID: commandID,
+                         appPushToken: appPushToken, focusAlerts: focusAlerts, consoleApps: true)
+        }
+#endif
+        let active = isApplied(savedSelection())
 #if VELOX_WORK_FOCUS_NOTICE
         let alerts = consent != nil && focusAlerts
 #else
@@ -78,6 +159,14 @@ enum WorkFocusSettings {
 #if VELOX_WORK_FOCUS_NOTICE
     static func prepareNotifications(session: Session, alertsAllowed: Bool) -> Bool {
         let defaults = UserDefaults.standard
+        if let snapshot = FocusNotificationVault.read(), snapshot.installedApps != nil {
+            guard dataAccess, snapshot.session == session, snapshot.consent == defaults.string(forKey: demoConsentKey) else {
+                revokeDemoControl()
+                FocusNotificationVault.clear()
+                return false
+            }
+            return alertsAllowed
+        }
         guard alertsAllowed, approved, let deviceID = defaults.string(forKey: demoDeviceKey),
               let consent = defaults.string(forKey: demoConsentKey) else {
             FocusNotificationVault.clear()
@@ -112,11 +201,17 @@ enum WorkFocusSettings {
         return true
     }
 
-    static func apply(_ command: WorkFocusCommand, deviceID: String, revision: String?) -> Bool {
+    static func apply(_ command: WorkFocusCommand, status: DeviceStatus) -> Bool {
         let defaults = UserDefaults.standard
-        guard approved, defaults.string(forKey: demoDeviceKey) == deviceID,
+        guard approved, defaults.string(forKey: demoDeviceKey) == status.deviceID,
               defaults.string(forKey: demoConsentKey) == command.consent else { return false }
-        apply(command, selection: savedSelection(), confirmedRevision: defaults.string(forKey: confirmationKey), revision: revision)
+#if VELOX_WORK_FOCUS_NOTICE
+        if let snapshot = consoleAppSnapshot {
+            _ = apply(command, status: status, snapshot: snapshot)
+            return true
+        }
+#endif
+        apply(command, selection: savedSelection(), confirmedRevision: defaults.string(forKey: confirmationKey), revision: status.workAppRevision)
         return true
     }
 

@@ -93,6 +93,36 @@ test('Work Focus demo isolates devices, requires consent and the assigned app li
     await setTimeout(300);
     assert.equal(backgroundWakes.length, afterWithdrawal);
 
+    const consoleConsent = randomUUID();
+    const consoleReport = { state: 'off', demoConsent: consoleConsent, consoleApps: true, focusAlerts: true, appPushToken };
+    await first.checkIn(consoleReport);
+    assert.equal((await first.details()).workFocusDemo.consoleApps, true);
+    assert.equal((await first.details()).workFocusDemo.ready, true);
+    assert.equal((await first.send(true)).status, 202);
+    const firstList = (await first.checkIn(consoleReport)).workFocusCommand;
+    const calendarActive = { ...consoleReport, state: 'active', confirmedRevision: firstList.revision };
+    await first.checkIn({ ...calendarActive, appliedCommandID: firstList.id });
+    assert.equal((await first.details()).workFocus.selectionConfirmed, true);
+    assert.equal((await first.publish([])).status, 409);
+
+    const notes = [{ id: 'com.apple.mobilenotes', name: 'Notes' }];
+    assert.equal((await first.publish(notes)).status, 200);
+    const revised = await first.checkIn(calendarActive);
+    assert.equal(revised.workFocusCommand.enabled, true);
+    assert.notEqual(revised.workFocusCommand.revision, firstList.revision);
+    assert.deepEqual(revised.assignedWorkApps, notes);
+    assert.equal((await first.details()).workFocus.selectionConfirmed, false);
+    await first.checkIn({ ...calendarActive, appliedCommandID: revised.workFocusCommand.id });
+    assert.equal((await first.details()).workFocusDemo.state, 'error');
+
+    assert.equal((await first.send(false)).status, 202);
+    const offAfterChange = (await first.checkIn(calendarActive)).workFocusCommand;
+    assert.equal((await first.publish([])).status, 200);
+    assert.equal((await first.checkIn(calendarActive)).workFocusCommand.id, offAfterChange.id);
+    await first.checkIn({ ...consoleReport, appliedCommandID: offAfterChange.id });
+    assert.equal((await first.details()).workFocusDemo.state, 'acknowledged');
+    assert.equal((await first.send(true)).status, 409);
+
     config.workFocusDemo = false;
     assert.equal((await second.checkIn(on)).workFocusDemoAvailable, undefined);
     assert.equal((await second.send(false)).status, 409);

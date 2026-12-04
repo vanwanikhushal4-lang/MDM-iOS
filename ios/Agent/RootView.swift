@@ -39,6 +39,7 @@ struct RootView: View {
                     WorkFocusView(assignedApps: model.status?.assignedWorkApps ?? [],
                                   assignmentRevision: model.status?.workAppRevision,
                                   demoDeviceID: model.status?.workFocusDemoAvailable == true ? model.status?.deviceID : nil,
+                                  session: model.session,
                                   demoUpdate: model.workFocusDemoUpdate) {
                         Task { await model.refresh(showError: false, showProgress: false) }
                     }

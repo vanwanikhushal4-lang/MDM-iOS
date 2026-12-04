@@ -109,11 +109,16 @@ final class AgentModel {
                     workFocusDemoUpdate += 1
                 }
             } else {
-                if WorkFocusSettings.clearStaleDemoSelection(deviceID: next.deviceID, revision: next.workAppRevision) {
+#if VELOX_WORK_FOCUS_NOTICE
+                let usesConsoleApps = WorkFocusSettings.consoleAppSnapshot != nil
+#else
+                let usesConsoleApps = false
+#endif
+                if !usesConsoleApps && WorkFocusSettings.clearStaleDemoSelection(deviceID: next.deviceID, revision: next.workAppRevision) {
                     workFocusDemoUpdate += 1
                 }
                 if let command = next.workFocusCommand,
-                   WorkFocusSettings.apply(command, deviceID: next.deviceID, revision: next.workAppRevision) {
+                   WorkFocusSettings.apply(command, status: next) {
                     workFocusDemoUpdate += 1
                     let report = DeviceReport.current(workFocusCommandID: command.id)
                     _ = try await client.checkIn(session, report: report)
@@ -140,6 +145,10 @@ final class AgentModel {
     }
 
     func syncWhileActive() async {
+#if VELOX_WORK_FOCUS_NOTICE
+        adoptManagedConfiguration()
+        await WorkFocusSettings.refreshConsoleApps()
+#endif
         while !Task.isCancelled {
             adoptManagedConfiguration()
             if status?.enrollment != .retired {

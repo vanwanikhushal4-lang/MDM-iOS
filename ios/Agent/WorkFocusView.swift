@@ -10,6 +10,7 @@ struct WorkFocusView: View {
     let assignedApps: [WorkApp]
     let assignmentRevision: String?
     let demoDeviceID: String?
+    let session: Session?
     let demoUpdate: Int
     let onReportChanged: () -> Void
     private static let minimum = 6
@@ -28,6 +29,10 @@ struct WorkFocusView: View {
     @State private var confirmingDemo = false
 #if VELOX_WORK_FOCUS_NOTICE
     @State private var alertPermission: UNAuthorizationStatus = .notDetermined
+    @State private var confirmingConsoleApps = false
+    @State private var usesConsoleApps = false
+#else
+    private let usesConsoleApps = false
 #endif
     @State private var error: String?
 
@@ -46,6 +51,7 @@ struct WorkFocusView: View {
         reduceMotion ? nil : .spring(response: 0.46, dampingFraction: 0.82)
     }
     private var status: String {
+        if usesConsoleApps { return active ? "Lockdown Mode on" : "Headwind controls the app list" }
         if active { return ready ? "Lockdown Mode on" : "Lockdown Mode on · update selection" }
         if !approved { return "Screen Time permission needed" }
         if !individualAppsOnly { return "Choose individual apps" }
@@ -75,12 +81,13 @@ struct WorkFocusView: View {
                 }
                 Spacer(minLength: 0)
             }
-            Text("\(count) work apps selected")
+            Text(usesConsoleApps ? "\(assignedApps.count) work apps from Headwind" : "\(count) work apps selected")
                 .font(.footnote.weight(.semibold))
                 .foregroundStyle(Palette.leaf)
                 .contentTransition(reduceMotion ? .identity : .numericText())
                 .accessibilityIdentifier("work-focus-count")
-            Text(demoConsent != nil ? "Headwind controls this demo. Disconnect to restore access on this iPhone."
+            Text(usesConsoleApps ? "Headwind chooses which apps stay available. Disconnect to restore access on this iPhone."
+                 : demoConsent != nil ? "Headwind controls this demo. Disconnect to restore access on this iPhone."
                  : demoDeviceID != nil ? "Match the work app list, then allow Headwind to start and end the demo."
                  : active && !ready
                  ? "Turn off Lockdown Mode, then select the \(targetCount) apps shown in Work apps."
@@ -90,6 +97,16 @@ struct WorkFocusView: View {
                  : "Turn on Lockdown Mode to keep the selected apps available and shield other eligible apps.")
                 .font(.subheadline).foregroundStyle(.white.opacity(0.85))
             if let error { InlineError(text: error) }
+#if VELOX_WORK_FOCUS_NOTICE
+            if #available(iOS 26.4, *), demoDeviceID != nil, session != nil, !usesConsoleApps {
+                Button { confirmingConsoleApps = true } label: {
+                    focusButton(authorizing ? "Checking app access" : "Use Headwind work apps", icon: "list.bullet.rectangle")
+                }
+                .disabled(authorizing)
+                .accessibilityIdentifier("work-focus-console-apps")
+                .transition(reduceMotion ? .identity : .opacity.combined(with: .offset(y: 8)))
+            }
+#endif
             if demoConsent != nil {
 #if VELOX_WORK_FOCUS_NOTICE
                 if alertPermission == .notDetermined {
@@ -169,7 +186,7 @@ struct WorkFocusView: View {
                     .transition(reduceMotion ? .identity : .opacity.combined(with: .offset(y: 8)))
                 }
             }
-            if approved && count > 0 {
+            if approved && count > 0 && !usesConsoleApps {
                 selectedApps
             }
         }
@@ -185,6 +202,13 @@ struct WorkFocusView: View {
         .animation(motion, value: selectionConfirmed)
 #if VELOX_WORK_FOCUS_NOTICE
         .animation(motion, value: alertPermission)
+        .animation(motion, value: usesConsoleApps)
+        .confirmationDialog("Use Headwind work apps?", isPresented: $confirmingConsoleApps, titleVisibility: .visible) {
+            Button("Allow Headwind work apps") { Task { await authorizeConsoleApps() } }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("Headwind can choose the apps that stay available in Lockdown Mode on this test iPhone. Velox matches installed apps on this iPhone and keeps their Screen Time data here. You can disconnect any time.")
+        }
         .task(id: scene) {
             if scene == .active { await readAlertPermission() }
         }
@@ -278,7 +302,13 @@ struct WorkFocusView: View {
 
     private func reload() {
         approved = WorkFocusSettings.approved
+#if VELOX_WORK_FOCUS_NOTICE
+        let snapshot = WorkFocusSettings.consoleAppSnapshot
+        usesConsoleApps = snapshot != nil
+        selection = snapshot?.selection ?? (approved ? WorkFocusSettings.savedSelection() : FamilyActivitySelection(includeEntireCategory: false))
+#else
         selection = approved ? WorkFocusSettings.savedSelection() : FamilyActivitySelection(includeEntireCategory: false)
+#endif
         active = approved && WorkFocusSettings.isApplied(selection)
         if !active {
             if store.shield.applicationCategories != nil { store.clearAllSettings() }
@@ -287,6 +317,33 @@ struct WorkFocusView: View {
     }
 
 #if VELOX_WORK_FOCUS_NOTICE
+    private func authorizeConsoleApps() async {
+        guard let session, let demoDeviceID else { return }
+        authorizing = true
+        error = nil
+        defer { authorizing = false }
+        do {
+            if !WorkFocusSettings.dataAccess {
+                try await AuthorizationCenter.shared.requestAuthorization(for: .individual)
+            }
+            guard WorkFocusSettings.dataAccess else {
+                error = "iOS granted standard Screen Time access. Headwind app selection needs Screen Time app and website access."
+                return
+            }
+            let apps = try await WorkFocusSettings.installedApps()
+            guard WorkFocusSettings.enableConsoleApps(session: session, deviceID: demoDeviceID, apps: apps) else {
+                error = "Velox couldn’t prepare app access for Headwind. Try again."
+                return
+            }
+            reload()
+            onReportChanged()
+        } catch {
+            self.error = "iOS couldn’t grant app access for Headwind. \(error.localizedDescription)"
+            reload()
+            onReportChanged()
+        }
+    }
+
     private func readAlertPermission() async {
         alertPermission = await UNUserNotificationCenter.current().notificationSettings().authorizationStatus
     }
@@ -299,7 +356,7 @@ struct WorkFocusView: View {
     }
 
     private func start() {
-        guard ready, AuthorizationCenter.shared.authorizationStatus == .approved else {
+        guard ready, WorkFocusSettings.approved else {
             reload()
             return
         }

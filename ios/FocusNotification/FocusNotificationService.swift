@@ -54,27 +54,28 @@ final class FocusNotificationService: UNNotificationServiceExtension {
         }
         let client = AgentClient()
 
-        func report(commandID: String? = nil) -> DeviceReport {
+        func report(_ snapshot: FocusNotificationState, commandID: String? = nil) -> DeviceReport {
             let deviceReport = DeviceReport.current()
             return .init(model: deviceReport.model, osVersion: deviceReport.osVersion, appVersion: deviceReport.appVersion,
                          battery: deviceReport.battery, workFocus: .init(
                             state: WorkFocusSettings.isApplied(snapshot.selection) ? .active : .off,
                             confirmedRevision: snapshot.revision, demoConsent: snapshot.consent,
-                            appliedCommandID: commandID, focusAlerts: true, notificationConfirmed: commandID == nil ? nil : true))
+                            appliedCommandID: commandID, focusAlerts: true, notificationConfirmed: commandID == nil ? nil : true,
+                            consoleApps: snapshot.installedApps == nil ? nil : true))
         }
 
         do {
-            let status = try await client.checkIn(snapshot.session, report: report())
+            let status = try await client.checkIn(snapshot.session, report: report(snapshot))
             try Task.checkCancellation()
             guard status.deviceID == snapshot.deviceID, let command = status.workFocusCommand,
                   command.consent == snapshot.consent,
                   let current = FocusNotificationVault.read(), current.consent == snapshot.consent,
-                  current.session == snapshot.session, current.revision == snapshot.revision else { return }
-            WorkFocusSettings.apply(command, selection: snapshot.selection,
-                                    confirmedRevision: snapshot.revision, revision: status.workAppRevision)
-            let result = report(commandID: command.id)
+                  current.session == snapshot.session,
+                  current.installedApps != nil || current.revision == snapshot.revision else { return }
+            let updated = WorkFocusSettings.apply(command, status: status, snapshot: current)
+            let result = report(updated, commandID: command.id)
             _ = try await client.checkIn(snapshot.session, report: result)
-            if command.enabled && result.workFocus.state == .active && snapshot.revision == status.workAppRevision {
+            if command.enabled && result.workFocus.state == .active && updated.revision == status.workAppRevision {
                 finish(body: "Lockdown Mode is on.")
             } else if !command.enabled && result.workFocus.state == .off {
                 finish(body: "Lockdown Mode is off.")

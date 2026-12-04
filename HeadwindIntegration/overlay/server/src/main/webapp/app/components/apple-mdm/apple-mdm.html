@@ -197,11 +197,15 @@
                                 <span ng-if="apple.device.workFocusDemo.backgroundPushReady && !apple.device.workFocusDemo.focusAlerts">Waiting for Velox to respond in the background.</span>
                                 <span ng-if="!apple.device.workFocusDemo.backgroundPushReady">Open Velox MDM on the iPhone to apply it.</span>
                             </span>
-                            <span ng-switch-when="error">The iPhone could not apply the request.</span>
+                            <span ng-switch-when="error">The iPhone could not apply the request.
+                                <span ng-if="apple.device.workFocusDemo.consoleApps && apple.device.workFocusDemo.enabled">Check that the work apps are installed, then open Velox on the iPhone to refresh app access.</span>
+                            </span>
                             <span ng-switch-when="canceled">The iPhone canceled the pending request.</span>
                         </p>
                         <p ng-if="!apple.device.workFocusDemo.optedIn">Allow console control in Lockdown Mode on the test iPhone.</p>
-                        <p ng-if="apple.device.workFocusDemo.optedIn && !apple.device.workFocusDemo.ready">Confirm the published work apps on the iPhone.</p>
+                        <p ng-if="apple.device.workFocusDemo.consoleApps && apple.device.workFocusDemo.ready">Headwind chooses the apps available in Lockdown Mode.</p>
+                        <p ng-if="apple.device.workFocusDemo.consoleApps && !apple.device.workFocusDemo.ready">Assign 1 to 50 work apps to use Lockdown Mode.</p>
+                        <p ng-if="apple.device.workFocusDemo.optedIn && !apple.device.workFocusDemo.consoleApps && !apple.device.workFocusDemo.ready">Confirm the published work apps on the iPhone.</p>
                         <div class="apple-app-buttons" ng-if="apple.device.workFocusDemo.optedIn">
                             <button class="btn btn-primary btn-sm" type="button" ng-click="apple.setWorkFocusDemo(true)"
                                     ng-disabled="apple.busy || !apple.device.workFocusDemo.ready || (apple.device.workFocusDemo.state === 'queued' && apple.device.workFocusDemo.enabled)">Turn on Lockdown Mode</button>

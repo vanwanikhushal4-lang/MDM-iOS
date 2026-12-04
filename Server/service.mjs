@@ -360,15 +360,21 @@ export function createService(config) {
     return apps.length ? assignment.revision ?? digest(deviceID + ':' + assignment.apps) : null;
   }
 
+  function focusAppsReady(report, revision, apps) {
+    return Boolean(revision && (report.consoleApps ? apps.length <= 50 : report.confirmedRevision === revision));
+  }
+
   function queueFocusDemo(device, enabled) {
     requireValue(config.workFocusDemo === true && !agentOnly, 'The Lockdown Mode demo is disabled.', 409);
     requireValue(typeof enabled === 'boolean', 'Choose whether Lockdown Mode is on.');
     const report = json(device.reported, {}).workFocus;
     requireValue(report?.demoConsent && report.state !== 'permissionRequired', 'Allow console control on the test iPhone first.', 409);
     const assignment = workAppAssignment.get(device.id);
-    const revision = assignmentRevision(device.id, assignment, json(assignment?.apps, []));
-    requireValue(!enabled || revision && report.confirmedRevision === revision,
-      'Confirm the published work apps on the test iPhone first.', 409);
+    const apps = json(assignment?.apps, []);
+    const revision = assignmentRevision(device.id, assignment, apps);
+    requireValue(!enabled || focusAppsReady(report, revision, apps), report.consoleApps
+      ? 'Assign between 1 and 50 work apps before turning on Lockdown Mode.'
+      : 'Confirm the published work apps on the test iPhone first.', 409);
     const previous = focusDemoForDevice.get(device.id);
     if (previous?.state === 'queued' && previous.enabled === Number(enabled) &&
         previous.consent === report.demoConsent && previous.revision === revision) return previous.command;
@@ -458,7 +464,8 @@ export function createService(config) {
       workApps, assignedWorkApps: assignedApps, workAppRevision,
       ...(focusDemoAvailable && internal ? { workFocusDemo: {
         optedIn: Boolean(focusConsent),
-        ready: Boolean(focusConsent && workAppRevision && agentReport.workFocus.confirmedRevision === workAppRevision),
+        ready: Boolean(focusConsent && focusAppsReady(agentReport.workFocus, workAppRevision, assignedApps)),
+        consoleApps: Boolean(focusConsent && agentReport.workFocus.consoleApps),
         backgroundPushReady: Boolean(wakeWorkFocus && focusConsent && agentReport.workFocus.appPushToken),
         focusAlerts: Boolean(wakeWorkFocus && focusConsent && agentReport.workFocus.appPushToken && agentReport.workFocus.focusAlerts),
         state: focusDemo?.state ?? null,
@@ -711,6 +718,7 @@ export function createService(config) {
         if (config.workFocusDemo === true && state !== 'permissionRequired' && typeof consent === 'string' && workFocusUUID.test(consent)) {
           report.workFocus.demoConsent = consent;
           if (input.workFocus.focusAlerts === true) report.workFocus.focusAlerts = true;
+          if (input.workFocus.consoleApps === true) report.workFocus.consoleApps = true;
         }
         if ((state === 'active' || report.workFocus.demoConsent) && typeof confirmedRevision === 'string' && /^[a-f0-9]{64}$/.test(confirmedRevision)) {
           report.workFocus.confirmedRevision = confirmedRevision;
@@ -948,12 +956,20 @@ export function createService(config) {
         return { id, name: string(item.name, 'app name', 100), ...(item.openURL ? { openURL: httpsURL(item.openURL) } : {}) };
       });
       requireValue(new Set(apps.map(app => app.id.toLowerCase())).size === apps.length, 'Select each work app once.');
-      store.atomic(() => {
-        requireValue(!agentOnly && store.details(id).phase === 'enrolled', 'Active device enrollment is required.', 409);
-        db.prepare(`INSERT INTO work_app_assignments(device,apps,revision) VALUES(?,?,?)
+      const focusCommand = store.atomic(() => {
+        const current = store.details(id);
+        requireValue(!agentOnly && current.phase === 'enrolled', 'Active device enrollment is required.', 409);
+        const report = json(current.reported, {}).workFocus;
+        const focus = config.workFocusDemo && report?.consoleApps && report.demoConsent ? focusDemoForDevice.get(id) : null;
+        const refreshFocus = focus?.state === 'queued' ? Boolean(focus.enabled) : Boolean(focus && report.state === 'active');
+        if (refreshFocus) requireValue(apps.length >= 1 && apps.length <= 50,
+          'Keep 1 to 50 work apps assigned while Lockdown Mode is on or turning on.', 409);
+        const saved = db.prepare(`INSERT INTO work_app_assignments(device,apps,revision) VALUES(?,?,?)
           ON CONFLICT(device) DO UPDATE SET apps=excluded.apps,revision=excluded.revision
           WHERE work_app_assignments.apps != excluded.apps`).run(id, JSON.stringify(apps), digest(randomUUID()));
+        return refreshFocus && saved.changes ? queueFocusDemo(current, true) : null;
       });
+      if (focusCommand && wakeWorkFocus) void sendFocusWake(id, focusCommand);
       return send(res, 200, { apps });
     }
     if (route === 'content' && req.method === 'PUT' && !resource) {
