@@ -145,6 +145,12 @@ struct ResourceLink: Codable, Sendable {
     let subtitle: String?
 }
 
+struct LocationReport: Encodable, Sendable {
+    let latitude: Double
+    let longitude: Double
+    let accuracy: Double
+}
+
 struct Message: Identifiable, Codable, Sendable {
     let id: String
     let title: String

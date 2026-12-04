@@ -4,6 +4,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
+import { setTimeout } from 'node:timers/promises';
 import { digest, secret } from '../store.mjs';
 import { lab } from './lab.mjs';
 
@@ -12,7 +13,8 @@ test('Work Focus demo isolates devices, requires consent and the assigned app li
   const backgroundWakes = [];
   const { api, config, server, store } = await lab(directory, 0, {
     workFocusDemo: true,
-    wakeWorkFocus: async token => { backgroundWakes.push(token); return 200; },
+    workFocusAlertRetryDelay: 200,
+    wakeWorkFocus: async (token, alerts) => { backgroundWakes.push({ token, alerts }); return 200; },
   });
   try {
     const admin = { auth: config.adminToken };
@@ -52,7 +54,7 @@ test('Work Focus demo isolates devices, requires consent and the assigned app li
     const enable = await first.send(true);
     assert.equal(enable.status, 202);
     assert.equal((await first.send(true)).data.commandID, enable.data.commandID);
-    assert.deepEqual(backgroundWakes, [appPushToken]);
+    assert.deepEqual(backgroundWakes, [{ token: appPushToken, alerts: false }]);
     const command = (await first.checkIn(off)).workFocusCommand;
     assert.deepEqual(command, { id: enable.data.commandID, enabled: true, consent, revision });
     assert.equal((await second.checkIn(on)).workFocusCommand, null);
@@ -62,22 +64,34 @@ test('Work Focus demo isolates devices, requires consent and the assigned app li
     assert.equal((await first.details()).workFocusDemo.state, 'acknowledged');
     assert.equal((await first.details()).workFocus.state, 'active');
 
+    await first.checkIn({ ...on, focusAlerts: true });
+    assert.equal((await first.details()).workFocusDemo.focusAlerts, true);
     const disable = await first.send(false);
-    await first.checkIn({ ...off, appliedCommandID: command.id });
+    assert.deepEqual(backgroundWakes.at(-1), { token: appPushToken, alerts: true });
+    await first.checkIn({ ...off, appliedCommandID: command.id, focusAlerts: true });
     assert.equal((await first.details()).workFocusDemo.state, 'queued');
-    await first.checkIn({ ...on, appliedCommandID: disable.data.commandID });
+    await first.checkIn({ ...on, appliedCommandID: disable.data.commandID, focusAlerts: true });
     assert.equal((await first.details()).workFocusDemo.state, 'error');
     const retry = await first.send(false);
-    assert.equal((await first.checkIn(on)).workFocusCommand.id, retry.data.commandID);
-    await first.checkIn({ ...off, appliedCommandID: retry.data.commandID });
+    const firstAlert = backgroundWakes.length;
+    await setTimeout(300);
+    assert.equal(backgroundWakes.length, firstAlert + 1);
+    assert.deepEqual(backgroundWakes.at(-1), { token: appPushToken, alerts: true });
+    assert.equal((await first.checkIn({ ...on, focusAlerts: true })).workFocusCommand.id, retry.data.commandID);
+    await first.checkIn({ ...off, appliedCommandID: retry.data.commandID, focusAlerts: true, notificationConfirmed: true });
     assert.equal((await first.details()).workFocusDemo.state, 'acknowledged');
     assert.equal((await first.details()).workFocus.state, 'off');
+    assert.equal((await first.details()).workFocus.notificationConfirmed, true);
 
     await first.send(true);
     await first.checkIn({ state: 'off' });
     assert.equal((await first.details()).workFocusDemo.state, 'canceled');
     assert.equal((await first.details()).workFocusDemo.backgroundPushReady, false);
     assert.equal((await first.send(true)).status, 409);
+
+    const afterWithdrawal = backgroundWakes.length;
+    await setTimeout(300);
+    assert.equal(backgroundWakes.length, afterWithdrawal);
 
     config.workFocusDemo = false;
     assert.equal((await second.checkIn(on)).workFocusDemoAvailable, undefined);

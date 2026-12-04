@@ -161,7 +161,8 @@ export function createService(config) {
   const adminDigest = Buffer.from(digest(config.adminToken), 'hex');
   const wake = config.wake ?? (push => sendWake(config, push));
   const wakeWorkFocus = config.wakeWorkFocus ?? (config.workFocusAPNs &&
-    (token => sendWorkFocusWake(config.workFocusAPNs, token, veloxAppID)));
+    ((token, alerts) => sendWorkFocusWake(config.workFocusAPNs, token, veloxAppID, alerts)));
+  const focusAlertRetries = new Map();
   let sending = false;
 
   function isSimulator(udid, inventory = {}) {
@@ -379,6 +380,31 @@ export function createService(config) {
     return command;
   }
 
+  async function sendFocusWake(id, command, retry = false) {
+    const pending = focusDemoForDevice.get(id);
+    if (pending?.command !== command || pending.state !== 'queued') return;
+    const device = store.details(id);
+    const report = json(device.reported, {}).workFocus;
+    if (!config.workFocusDemo || device.phase !== 'enrolled' || !report?.appPushToken || report.demoConsent !== pending.consent) return;
+    const alerts = report.focusAlerts === true;
+    if (retry && !alerts) return;
+    if (alerts && !retry) {
+      clearTimeout(focusAlertRetries.get(id));
+      const timeout = setTimeout(() => {
+        focusAlertRetries.delete(id);
+        void sendFocusWake(id, command, true);
+      }, config.workFocusAlertRetryDelay ?? 8_000);
+      timeout.unref();
+      focusAlertRetries.set(id, timeout);
+    }
+    try {
+      const status = await wakeWorkFocus(store.unseal(report.appPushToken), alerts);
+      if (status !== 200) console.warn('Work Focus notification returned APNs status %s.', status);
+    } catch {
+      console.warn('Work Focus notification could not reach APNs.');
+    }
+  }
+
   function publicStatus(device, internal = false) {
     const user = userForDevice.get(device.id);
     const content = db.prepare('SELECT * FROM content WHERE device = ?').get(device.id);
@@ -434,6 +460,7 @@ export function createService(config) {
         optedIn: Boolean(focusConsent),
         ready: Boolean(focusConsent && workAppRevision && agentReport.workFocus.confirmedRevision === workAppRevision),
         backgroundPushReady: Boolean(wakeWorkFocus && focusConsent && agentReport.workFocus.appPushToken),
+        focusAlerts: Boolean(wakeWorkFocus && focusConsent && agentReport.workFocus.appPushToken && agentReport.workFocus.focusAlerts),
         state: focusDemo?.state ?? null,
         enabled: focusDemo ? Boolean(focusDemo.enabled) : null,
       } } : {}),
@@ -447,6 +474,7 @@ export function createService(config) {
         reportedAt: device.last_agent,
         selectionConfirmed: workFocusReport.state === 'active' && workAppRevision != null &&
           workFocusReport.confirmedRevision === workAppRevision,
+        ...(workFocusReport.notificationConfirmed ? { notificationConfirmed: true } : {}),
       } : null } : {}),
       lastLocationShare: visible ? json(device.shared_location)?.at ?? null : null, inbox,
     };
@@ -682,6 +710,7 @@ export function createService(config) {
         const consent = input.workFocus.demoConsent;
         if (config.workFocusDemo === true && state !== 'permissionRequired' && typeof consent === 'string' && workFocusUUID.test(consent)) {
           report.workFocus.demoConsent = consent;
+          if (input.workFocus.focusAlerts === true) report.workFocus.focusAlerts = true;
         }
         if ((state === 'active' || report.workFocus.demoConsent) && typeof confirmedRevision === 'string' && /^[a-f0-9]{64}$/.test(confirmedRevision)) {
           report.workFocus.confirmedRevision = confirmedRevision;
@@ -701,9 +730,6 @@ export function createService(config) {
         }
         const token = req.headers.authorization.match(authenticatedToken)[1];
         const managed = current.managed_agent && digest(token) === current.managed_agent;
-        db.prepare(`UPDATE devices SET last_agent = ?, reported = ?,
-          agent = CASE WHEN ? THEN NULL ELSE agent END WHERE id = ?`)
-          .run(now(), JSON.stringify(report), managed ? 1 : 0, device.id);
         const focus = config.workFocusDemo === true && current.phase === 'enrolled' ? focusDemoForDevice.get(device.id) : null;
         if (focus?.state === 'queued') {
           const observed = report.workFocus;
@@ -712,8 +738,14 @@ export function createService(config) {
           } else if (input.workFocus?.appliedCommandID === focus.command) {
             const applied = focus.enabled ? observed.state === 'active' && observed.confirmedRevision === focus.revision : observed.state === 'off';
             db.prepare('UPDATE work_focus_demo SET state = ? WHERE device = ?').run(applied ? 'acknowledged' : 'error', device.id);
+            if (applied && observed.focusAlerts === true && input.workFocus.notificationConfirmed === true) {
+              observed.notificationConfirmed = true;
+            }
           }
         }
+        db.prepare(`UPDATE devices SET last_agent = ?, reported = ?,
+          agent = CASE WHEN ? THEN NULL ELSE agent END WHERE id = ?`)
+          .run(now(), JSON.stringify(report), managed ? 1 : 0, device.id);
         return publicStatus(store.details(device.id));
       });
       return send(res, 200, status);
@@ -1078,12 +1110,7 @@ export function createService(config) {
         return store.queue(id, input.action, command);
       });
       if (input.action === 'workFocusDemo' && wakeWorkFocus && commandID !== previousFocusCommand) {
-        const report = json(store.details(id).reported, {}).workFocus;
-        if (report?.appPushToken) {
-          Promise.resolve().then(() => wakeWorkFocus(store.unseal(report.appPushToken))).then(status => {
-            if (status !== 200) console.warn('Work Focus background notification returned APNs status %s.', status);
-          }).catch(() => console.warn('Work Focus background notification could not reach APNs.'));
-        }
+        void sendFocusWake(id, commandID);
       }
       return send(res, 202, { commandID });
     }
@@ -1146,6 +1173,10 @@ export function createService(config) {
       if (!res.headersSent) send(res, error instanceof RequestError ? error.status : 500,
         { error: error instanceof RequestError ? error.message : 'The service could not complete the request.' });
     }
+  });
+  server.on('close', () => {
+    for (const timeout of focusAlertRetries.values()) clearTimeout(timeout);
+    focusAlertRetries.clear();
   });
   if (!agentOnly) {
     const timer = setInterval(() => {

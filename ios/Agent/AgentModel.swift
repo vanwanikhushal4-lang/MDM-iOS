@@ -1,6 +1,9 @@
 import BackgroundTasks
 import Foundation
 import Observation
+#if VELOX_WORK_FOCUS_NOTICE
+import UserNotifications
+#endif
 
 @MainActor @Observable
 final class AgentModel {
@@ -86,6 +89,13 @@ final class AgentModel {
             refreshing = false
         }
         do {
+#if VELOX_WORK_FOCUS_NOTICE
+            let notices = await UNUserNotificationCenter.current().notificationSettings()
+            try Task.checkCancellation()
+            guard self.session == session else { return }
+            WorkFocusSettings.focusAlerts = WorkFocusSettings.prepareNotifications(session: session,
+                alertsAllowed: notices.authorizationStatus == .authorized && notices.alertSetting == .enabled)
+#endif
             let next = try await client.checkIn(session, report: DeviceReport.current())
             try Task.checkCancellation()
             guard self.session == session, sequence >= acceptedUpdate else { return }

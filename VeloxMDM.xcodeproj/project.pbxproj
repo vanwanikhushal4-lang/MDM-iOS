@@ -7,19 +7,41 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		002BF307A57C0A4BB3D32B22 /* WorkFocusView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 31C59BBBDDE2F900E6A71F64 /* WorkFocusView.swift */; };
+		0AA6C267F27E96F63EA3D47E /* WorkFocusPolicy.swift in Sources */ = {isa = PBXBuildFile; fileRef = 41F04BE332DDE635BC267844 /* WorkFocusPolicy.swift */; };
 		0EBE770C5B05BBE6B46FEA7B /* VeloxMDMApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 263FE1956ACBB793C06482D9 /* VeloxMDMApp.swift */; };
+		16F8F3E78CAF185EE983E867 /* InviteScanner.swift in Sources */ = {isa = PBXBuildFile; fileRef = 49B3B8A80C9ED2C0382F2C43 /* InviteScanner.swift */; };
+		1E774050F61D234E7D73E28E /* FocusNotificationService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 64BC4ACCF9AD9EEDD755FEEF /* FocusNotificationService.swift */; };
+		1FA619EAA5E8FA21177EA3EC /* AgentClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 58170F0FCFA290D4D399F385 /* AgentClient.swift */; };
+		3169C868D88357EED9DD876D /* Design.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3070072D3B46041F0F093121 /* Design.swift */; };
+		3389CD2F2BD0578B948D84A3 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = CF205BC3EA9FBBEFDD21954A /* PrivacyInfo.xcprivacy */; };
 		41BEBA4036E8F8968FBE6909 /* InviteScanner.swift in Sources */ = {isa = PBXBuildFile; fileRef = 49B3B8A80C9ED2C0382F2C43 /* InviteScanner.swift */; };
 		499D0D6BF3E88791E272632A /* EnrollmentFlowTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 18C329E37D21EF16973805F7 /* EnrollmentFlowTests.swift */; };
+		4B7ECADC49F2FDF3DB7F5CD0 /* VeloxMDMApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 263FE1956ACBB793C06482D9 /* VeloxMDMApp.swift */; };
 		5260596008FCC8C52E3A0588 /* LocationShare.swift in Sources */ = {isa = PBXBuildFile; fileRef = E78C135ECC1235B81D793100 /* LocationShare.swift */; };
 		52A8B7037288CD3868889D09 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = CF205BC3EA9FBBEFDD21954A /* PrivacyInfo.xcprivacy */; };
+		5324C65C176380AAA7FCB3EE /* WorkFocusPolicy.swift in Sources */ = {isa = PBXBuildFile; fileRef = 41F04BE332DDE635BC267844 /* WorkFocusPolicy.swift */; };
+		56233A69302ACC11FDE99F64 /* FocusNotification.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = E35F85333FDA0A094A2D335B /* FocusNotification.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		614EB872C2BB88A27817EAE2 /* WorkspaceViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 13C6C334EE759BFE986D59FD /* WorkspaceViews.swift */; };
+		6438787CC1C53A20C5A0F1C3 /* RootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FF4E5DDE048772DF15AD4004 /* RootView.swift */; };
 		66B9183038650C8CC32AB5E0 /* AgentModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1EF99CB19ECD977760FB4684 /* AgentModel.swift */; };
+		7252C98C70FF2F485246C1C5 /* FocusNotificationVault.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4BB0D3CE16724F148F625AD2 /* FocusNotificationVault.swift */; };
 		74AAA4FCBD24C8B2DFE776F7 /* RootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FF4E5DDE048772DF15AD4004 /* RootView.swift */; };
+		7C89F4CDC0EEDCBEEE244276 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 31F009E9092D02CD711C0515 /* Assets.xcassets */; };
 		85B8D33B265C6DD6510D9556 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 31F009E9092D02CD711C0515 /* Assets.xcassets */; };
 		8D538AA96F8F89A7BC074CA2 /* Design.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3070072D3B46041F0F093121 /* Design.swift */; };
+		99B92E32E2F6B0204EEDD717 /* Models.swift in Sources */ = {isa = PBXBuildFile; fileRef = 103C6A7D765FD6B019013B77 /* Models.swift */; };
 		9CD8D2AE3D5F0FE239A176BE /* Models.swift in Sources */ = {isa = PBXBuildFile; fileRef = 103C6A7D765FD6B019013B77 /* Models.swift */; };
 		A01BBBDA0F302E56C8BC1B09 /* WorkFocusView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 31C59BBBDDE2F900E6A71F64 /* WorkFocusView.swift */; };
+		AD72E4E3000D9B9BA9FD8C39 /* WorkFocusPolicy.swift in Sources */ = {isa = PBXBuildFile; fileRef = 41F04BE332DDE635BC267844 /* WorkFocusPolicy.swift */; };
+		BEA332C092F884BD99ABF20A /* AgentClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 58170F0FCFA290D4D399F385 /* AgentClient.swift */; };
+		C5EEFEB3FA082985980989D1 /* AgentModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1EF99CB19ECD977760FB4684 /* AgentModel.swift */; };
+		CB1F42BD28B055861791B0B7 /* LocationShare.swift in Sources */ = {isa = PBXBuildFile; fileRef = E78C135ECC1235B81D793100 /* LocationShare.swift */; };
+		D2A43FADC89B468793E54224 /* FocusNotificationVault.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4BB0D3CE16724F148F625AD2 /* FocusNotificationVault.swift */; };
 		E27780910C0C11C6C14959D7 /* InviteTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1F522D8822A18D5A0F91C663 /* InviteTests.swift */; };
+		ECA46C9629B5D9841275A1B9 /* FocusNotificationVault.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4BB0D3CE16724F148F625AD2 /* FocusNotificationVault.swift */; };
 		EEA5C57A99DA5C44A303ABD3 /* AgentClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 58170F0FCFA290D4D399F385 /* AgentClient.swift */; };
+		EF582E2DC242412AD8028DF4 /* Models.swift in Sources */ = {isa = PBXBuildFile; fileRef = 103C6A7D765FD6B019013B77 /* Models.swift */; };
 		F61146D2E3BFA900B45630A3 /* WorkspaceViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 13C6C334EE759BFE986D59FD /* WorkspaceViews.swift */; };
 /* End PBXBuildFile section */
 
@@ -38,24 +60,50 @@
 			remoteGlobalIDString = C60B26283FB990B61E44DA07;
 			remoteInfo = VeloxMDM;
 		};
+		B25186032B04B4F72C61FBE0 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 602E378A8BDA27AEF18EB3C9 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 410E7E567344098BAE1E5C02;
+			remoteInfo = FocusNotification;
+		};
 /* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		4E1C40825FCC3157CDD42D03 /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				56233A69302ACC11FDE99F64 /* FocusNotification.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
 		103C6A7D765FD6B019013B77 /* Models.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Models.swift; sourceTree = "<group>"; };
 		13C6C334EE759BFE986D59FD /* WorkspaceViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkspaceViews.swift; sourceTree = "<group>"; };
 		18C329E37D21EF16973805F7 /* EnrollmentFlowTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EnrollmentFlowTests.swift; sourceTree = "<group>"; };
+		1DCB65A460F02788A00EBE32 /* VeloxFocusAlerts.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = VeloxFocusAlerts.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		1EF99CB19ECD977760FB4684 /* AgentModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AgentModel.swift; sourceTree = "<group>"; };
 		1F522D8822A18D5A0F91C663 /* InviteTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InviteTests.swift; sourceTree = "<group>"; };
 		263FE1956ACBB793C06482D9 /* VeloxMDMApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VeloxMDMApp.swift; sourceTree = "<group>"; };
 		3070072D3B46041F0F093121 /* Design.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Design.swift; sourceTree = "<group>"; };
 		31C59BBBDDE2F900E6A71F64 /* WorkFocusView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkFocusView.swift; sourceTree = "<group>"; };
 		31F009E9092D02CD711C0515 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		41F04BE332DDE635BC267844 /* WorkFocusPolicy.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkFocusPolicy.swift; sourceTree = "<group>"; };
 		49B3B8A80C9ED2C0382F2C43 /* InviteScanner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InviteScanner.swift; sourceTree = "<group>"; };
+		4BB0D3CE16724F148F625AD2 /* FocusNotificationVault.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FocusNotificationVault.swift; sourceTree = "<group>"; };
 		58170F0FCFA290D4D399F385 /* AgentClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AgentClient.swift; sourceTree = "<group>"; };
+		64BC4ACCF9AD9EEDD755FEEF /* FocusNotificationService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FocusNotificationService.swift; sourceTree = "<group>"; };
 		693D5CF7DB406F750CB483CE /* VeloxMDMTests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = VeloxMDMTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		93307378D8C88CBDC9DC5D64 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		B01CA1AF101584B5360EA995 /* VeloxMDMUITests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = VeloxMDMUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		CF205BC3EA9FBBEFDD21954A /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
+		E35F85333FDA0A094A2D335B /* FocusNotification.appex */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = "wrapper.app-extension"; path = FocusNotification.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		E78C135ECC1235B81D793100 /* LocationShare.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocationShare.swift; sourceTree = "<group>"; };
 		F07004E23E3CBF0CD7BF3AD7 /* VeloxMDM.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = VeloxMDM.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		FF4E5DDE048772DF15AD4004 /* RootView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RootView.swift; sourceTree = "<group>"; };
@@ -71,6 +119,15 @@
 			path = ios/AgentTests;
 			sourceTree = "<group>";
 		};
+		B673C2A6D2AE13230F8CBEBE /* FocusNotification */ = {
+			isa = PBXGroup;
+			children = (
+				64BC4ACCF9AD9EEDD755FEEF /* FocusNotificationService.swift */,
+			);
+			name = FocusNotification;
+			path = ios/FocusNotification;
+			sourceTree = "<group>";
+		};
 		D0E24933F366173E1BCCAF4A /* Agent */ = {
 			isa = PBXGroup;
 			children = (
@@ -78,6 +135,7 @@
 				1EF99CB19ECD977760FB4684 /* AgentModel.swift */,
 				31F009E9092D02CD711C0515 /* Assets.xcassets */,
 				3070072D3B46041F0F093121 /* Design.swift */,
+				4BB0D3CE16724F148F625AD2 /* FocusNotificationVault.swift */,
 				93307378D8C88CBDC9DC5D64 /* Info.plist */,
 				49B3B8A80C9ED2C0382F2C43 /* InviteScanner.swift */,
 				E78C135ECC1235B81D793100 /* LocationShare.swift */,
@@ -85,6 +143,7 @@
 				CF205BC3EA9FBBEFDD21954A /* PrivacyInfo.xcprivacy */,
 				FF4E5DDE048772DF15AD4004 /* RootView.swift */,
 				263FE1956ACBB793C06482D9 /* VeloxMDMApp.swift */,
+				41F04BE332DDE635BC267844 /* WorkFocusPolicy.swift */,
 				31C59BBBDDE2F900E6A71F64 /* WorkFocusView.swift */,
 				13C6C334EE759BFE986D59FD /* WorkspaceViews.swift */,
 			);
@@ -104,6 +163,8 @@
 		ECD0FE1B927E958B11C8DFB8 /* Products */ = {
 			isa = PBXGroup;
 			children = (
+				E35F85333FDA0A094A2D335B /* FocusNotification.appex */,
+				1DCB65A460F02788A00EBE32 /* VeloxFocusAlerts.app */,
 				F07004E23E3CBF0CD7BF3AD7 /* VeloxMDM.app */,
 				693D5CF7DB406F750CB483CE /* VeloxMDMTests.xctest */,
 				B01CA1AF101584B5360EA995 /* VeloxMDMUITests.xctest */,
@@ -117,6 +178,7 @@
 				D0E24933F366173E1BCCAF4A /* Agent */,
 				4A26E068140A34768AD44EDA /* AgentTests */,
 				DAC50DE507BD2F27E4D374D6 /* AgentUITests */,
+				B673C2A6D2AE13230F8CBEBE /* FocusNotification */,
 				ECD0FE1B927E958B11C8DFB8 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -141,6 +203,43 @@
 			productName = VeloxMDMUITests;
 			productReference = B01CA1AF101584B5360EA995 /* VeloxMDMUITests.xctest */;
 			productType = "com.apple.product-type.bundle.ui-testing";
+		};
+		410E7E567344098BAE1E5C02 /* FocusNotification */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = D1F0C36FBECB1BD3A163FC6F /* Build configuration list for PBXNativeTarget "FocusNotification" */;
+			buildPhases = (
+				302330FA3026F760886486C5 /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = FocusNotification;
+			packageProductDependencies = (
+			);
+			productName = FocusNotification;
+			productReference = E35F85333FDA0A094A2D335B /* FocusNotification.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
+		6C592D0C1A09B71DDDFCC639 /* VeloxFocusAlerts */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = A9E7228AB6D038C62A3ADB31 /* Build configuration list for PBXNativeTarget "VeloxFocusAlerts" */;
+			buildPhases = (
+				BF670BE5348ADC0D83E53DCC /* Sources */,
+				066E7297B467615A3A60BAEF /* Resources */,
+				4E1C40825FCC3157CDD42D03 /* Embed Foundation Extensions */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				07F7B381846C7567D7739747 /* PBXTargetDependency */,
+			);
+			name = VeloxFocusAlerts;
+			packageProductDependencies = (
+			);
+			productName = VeloxFocusAlerts;
+			productReference = 1DCB65A460F02788A00EBE32 /* VeloxFocusAlerts.app */;
+			productType = "com.apple.product-type.application";
 		};
 		9957F1228EF51906417C13A9 /* VeloxMDMTests */ = {
 			isa = PBXNativeTarget;
@@ -207,6 +306,8 @@
 			projectRoot = "";
 			targets = (
 				C60B26283FB990B61E44DA07 /* VeloxMDM */,
+				6C592D0C1A09B71DDDFCC639 /* VeloxFocusAlerts */,
+				410E7E567344098BAE1E5C02 /* FocusNotification */,
 				9957F1228EF51906417C13A9 /* VeloxMDMTests */,
 				01B5C1D835DD1B537429650E /* VeloxMDMUITests */,
 			);
@@ -214,6 +315,15 @@
 /* End PBXProject section */
 
 /* Begin PBXResourcesBuildPhase section */
+		066E7297B467615A3A60BAEF /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				7C89F4CDC0EEDCBEEE244276 /* Assets.xcassets in Resources */,
+				3389CD2F2BD0578B948D84A3 /* PrivacyInfo.xcprivacy in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		E40D3648866654F62ABCD0F3 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -226,6 +336,18 @@
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
+		302330FA3026F760886486C5 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				1FA619EAA5E8FA21177EA3EC /* AgentClient.swift in Sources */,
+				1E774050F61D234E7D73E28E /* FocusNotificationService.swift in Sources */,
+				7252C98C70FF2F485246C1C5 /* FocusNotificationVault.swift in Sources */,
+				99B92E32E2F6B0204EEDD717 /* Models.swift in Sources */,
+				5324C65C176380AAA7FCB3EE /* WorkFocusPolicy.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		4BC3E32DC6D847BE21E749EF /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -233,11 +355,13 @@
 				EEA5C57A99DA5C44A303ABD3 /* AgentClient.swift in Sources */,
 				66B9183038650C8CC32AB5E0 /* AgentModel.swift in Sources */,
 				8D538AA96F8F89A7BC074CA2 /* Design.swift in Sources */,
+				ECA46C9629B5D9841275A1B9 /* FocusNotificationVault.swift in Sources */,
 				41BEBA4036E8F8968FBE6909 /* InviteScanner.swift in Sources */,
 				5260596008FCC8C52E3A0588 /* LocationShare.swift in Sources */,
 				9CD8D2AE3D5F0FE239A176BE /* Models.swift in Sources */,
 				74AAA4FCBD24C8B2DFE776F7 /* RootView.swift in Sources */,
 				0EBE770C5B05BBE6B46FEA7B /* VeloxMDMApp.swift in Sources */,
+				AD72E4E3000D9B9BA9FD8C39 /* WorkFocusPolicy.swift in Sources */,
 				A01BBBDA0F302E56C8BC1B09 /* WorkFocusView.swift in Sources */,
 				F61146D2E3BFA900B45630A3 /* WorkspaceViews.swift in Sources */,
 			);
@@ -259,9 +383,33 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		BF670BE5348ADC0D83E53DCC /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				BEA332C092F884BD99ABF20A /* AgentClient.swift in Sources */,
+				C5EEFEB3FA082985980989D1 /* AgentModel.swift in Sources */,
+				3169C868D88357EED9DD876D /* Design.swift in Sources */,
+				D2A43FADC89B468793E54224 /* FocusNotificationVault.swift in Sources */,
+				16F8F3E78CAF185EE983E867 /* InviteScanner.swift in Sources */,
+				CB1F42BD28B055861791B0B7 /* LocationShare.swift in Sources */,
+				EF582E2DC242412AD8028DF4 /* Models.swift in Sources */,
+				6438787CC1C53A20C5A0F1C3 /* RootView.swift in Sources */,
+				4B7ECADC49F2FDF3DB7F5CD0 /* VeloxMDMApp.swift in Sources */,
+				0AA6C267F27E96F63EA3D47E /* WorkFocusPolicy.swift in Sources */,
+				002BF307A57C0A4BB3D32B22 /* WorkFocusView.swift in Sources */,
+				614EB872C2BB88A27817EAE2 /* WorkspaceViews.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
+		07F7B381846C7567D7739747 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 410E7E567344098BAE1E5C02 /* FocusNotification */;
+			targetProxy = B25186032B04B4F72C61FBE0 /* PBXContainerItemProxy */;
+		};
 		418E76729ED60A2B80B9F5EE /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
 			target = C60B26283FB990B61E44DA07 /* VeloxMDM */;
@@ -306,6 +454,23 @@
 				SDKROOT = iphoneos;
 				TARGETED_DEVICE_FAMILY = "1,2";
 				TEST_TARGET_NAME = VeloxMDM;
+			};
+			name = Debug;
+		};
+		2FDFE8A796509DFF01D692A5 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				INFOPLIST_FILE = ios/Agent/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.velox.mdm.agent;
+				PRODUCT_NAME = VeloxFocusAlerts;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
 			};
 			name = Debug;
 		};
@@ -374,6 +539,42 @@
 			};
 			name = Debug;
 		};
+		4114C1D762979E9B49DD9DA5 /* WorkFocus */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = ios/FocusAlerts.entitlements;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				INFOPLIST_FILE = ios/Agent/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.velox.mdm.agent;
+				PRODUCT_NAME = VeloxFocusAlerts;
+				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited) VELOX_WORK_FOCUS VELOX_WORK_FOCUS_NOTICE";
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = WorkFocus;
+		};
+		54534738FB825DAB71F78A04 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				INFOPLIST_FILE = ios/Agent/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.velox.mdm.agent;
+				PRODUCT_NAME = VeloxFocusAlerts;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
 		744193D8EDC002B6ABEC6B12 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
@@ -390,6 +591,24 @@
 				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/VeloxMDM.app/VeloxMDM";
 			};
 			name = Debug;
+		};
+		9135783F6043A6748215333D /* WorkFocus */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = ios/FocusNotification.entitlements;
+				INFOPLIST_FILE = ios/FocusNotification/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = "com.velox.mdm.agent.focus-notifications";
+				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited) VELOX_WORK_FOCUS VELOX_WORK_FOCUS_NOTICE";
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = WorkFocus;
 		};
 		9905EC1C85BA165453424768 /* Debug */ = {
 			isa = XCBuildConfiguration;
@@ -593,6 +812,42 @@
 			};
 			name = Release;
 		};
+		E97BC59D9B3334252FADCCD0 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = ios/FocusNotification.entitlements;
+				INFOPLIST_FILE = ios/FocusNotification/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = "com.velox.mdm.agent.focus-notifications";
+				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited) VELOX_WORK_FOCUS VELOX_WORK_FOCUS_NOTICE";
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		EF0FD370FF3E8C0E33C6FCEC /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = ios/FocusNotification.entitlements;
+				INFOPLIST_FILE = ios/FocusNotification/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = "com.velox.mdm.agent.focus-notifications";
+				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited) VELOX_WORK_FOCUS VELOX_WORK_FOCUS_NOTICE";
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
 		F8B6C46E5555E2F78051B59E /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
@@ -638,6 +893,26 @@
 				744193D8EDC002B6ABEC6B12 /* Debug */,
 				DCCC76EE0F343CB7B350DD6C /* Release */,
 				D0647A7E6E3C3F1E4F8A0FF4 /* WorkFocus */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		A9E7228AB6D038C62A3ADB31 /* Build configuration list for PBXNativeTarget "VeloxFocusAlerts" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				2FDFE8A796509DFF01D692A5 /* Debug */,
+				54534738FB825DAB71F78A04 /* Release */,
+				4114C1D762979E9B49DD9DA5 /* WorkFocus */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		D1F0C36FBECB1BD3A163FC6F /* Build configuration list for PBXNativeTarget "FocusNotification" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				E97BC59D9B3334252FADCCD0 /* Debug */,
+				EF0FD370FF3E8C0E33C6FCEC /* Release */,
+				9135783F6043A6748215333D /* WorkFocus */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Debug;

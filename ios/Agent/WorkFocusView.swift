@@ -2,102 +2,9 @@
 import FamilyControls
 import ManagedSettings
 import SwiftUI
-
-struct WorkFocusReport: Encodable, Sendable {
-    enum State: String, Encodable, Sendable {
-        case active, off, permissionRequired
-    }
-    let state: State
-    var confirmedRevision: String? = nil
-    var demoConsent: String? = nil
-    var appliedCommandID: String? = nil
-    var appPushToken: String? = nil
-}
-
-struct WorkFocusCommand: Codable, Sendable {
-    let id: String
-    let enabled: Bool
-    let consent: String
-    let revision: String?
-}
-
-@MainActor
-enum WorkFocusSettings {
-    static let selectionKey = "work-focus-apps"
-    static let confirmationKey = "work-focus-confirmed-revision"
-    static let demoConsentKey = "work-focus-demo-consent"
-    static let demoDeviceKey = "work-focus-demo-device"
-    static let maximum = 50
-    static let store = ManagedSettingsStore(named: .init("velox-work-focus"))
-    static var appPushToken: String?
-
-    static var approved: Bool { AuthorizationCenter.shared.authorizationStatus == .approved }
-
-    static func savedSelection() -> FamilyActivitySelection {
-        if let data = UserDefaults.standard.data(forKey: selectionKey),
-           let saved = try? JSONDecoder().decode(FamilyActivitySelection.self, from: data) {
-            return saved
-        }
-        return FamilyActivitySelection(includeEntireCategory: false)
-    }
-
-    static func isApplied(_ selection: FamilyActivitySelection) -> Bool {
-        isValid(selection) && store.shield.applicationCategories == .all(except: selection.applicationTokens)
-    }
-
-    static func isValid(_ selection: FamilyActivitySelection) -> Bool {
-        (1...maximum).contains(selection.applicationTokens.count) &&
-            selection.categoryTokens.isEmpty && selection.webDomainTokens.isEmpty
-    }
-
-    static func report(commandID: String? = nil) -> WorkFocusReport {
-        guard approved else { return .init(state: .permissionRequired) }
-        let active = isApplied(savedSelection())
-        let consent = UserDefaults.standard.string(forKey: demoConsentKey)
-        return .init(state: active ? .active : .off,
-                     confirmedRevision: active || consent != nil ? UserDefaults.standard.string(forKey: confirmationKey) : nil,
-                     demoConsent: consent, appliedCommandID: commandID,
-                     appPushToken: consent == nil ? nil : appPushToken)
-    }
-
-    static func enableDemoControl(deviceID: String) {
-        UserDefaults.standard.set(deviceID, forKey: demoDeviceKey)
-        UserDefaults.standard.set(UUID().uuidString.lowercased(), forKey: demoConsentKey)
-    }
-
-    static func revokeDemoControl() {
-        let defaults = UserDefaults.standard
-        guard defaults.string(forKey: demoConsentKey) != nil else { return }
-        store.clearAllSettings()
-        defaults.removeObject(forKey: demoConsentKey)
-        defaults.removeObject(forKey: demoDeviceKey)
-    }
-
-    static func clearStaleDemoSelection(deviceID: String, revision: String?) -> Bool {
-        let defaults = UserDefaults.standard
-        guard defaults.string(forKey: demoDeviceKey) == deviceID,
-              defaults.string(forKey: confirmationKey) != revision,
-              store.shield.applicationCategories != nil else { return false }
-        store.clearAllSettings()
-        return true
-    }
-
-    static func apply(_ command: WorkFocusCommand, deviceID: String, revision: String?) -> Bool {
-        let defaults = UserDefaults.standard
-        guard approved, defaults.string(forKey: demoDeviceKey) == deviceID,
-              defaults.string(forKey: demoConsentKey) == command.consent else { return false }
-        if command.enabled {
-            let selection = savedSelection()
-            if let revision, command.revision == revision, defaults.string(forKey: confirmationKey) == revision,
-               isValid(selection) {
-                store.shield.applicationCategories = .all(except: selection.applicationTokens)
-            }
-        } else {
-            store.clearAllSettings()
-        }
-        return true
-    }
-}
+#if VELOX_WORK_FOCUS_NOTICE
+import UserNotifications
+#endif
 
 struct WorkFocusView: View {
     let assignedApps: [WorkApp]
@@ -119,6 +26,9 @@ struct WorkFocusView: View {
     @State private var confirming = false
     @State private var confirmingAssignment = false
     @State private var confirmingDemo = false
+#if VELOX_WORK_FOCUS_NOTICE
+    @State private var alertPermission: UNAuthorizationStatus = .notDetermined
+#endif
     @State private var error: String?
 
     private var count: Int { selection.applicationTokens.count }
@@ -181,6 +91,24 @@ struct WorkFocusView: View {
                 .font(.subheadline).foregroundStyle(.white.opacity(0.85))
             if let error { InlineError(text: error) }
             if demoConsent != nil {
+#if VELOX_WORK_FOCUS_NOTICE
+                if alertPermission == .notDetermined {
+                    Button {
+                        Task {
+                            _ = try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert])
+                            await readAlertPermission()
+                            onReportChanged()
+                        }
+                    } label: {
+                        focusButton("Allow Focus notifications", icon: "bell")
+                    }
+                    .accessibilityIdentifier("work-focus-allow-alerts")
+                    .transition(reduceMotion ? .identity : .opacity.combined(with: .offset(y: 6)))
+                } else if alertPermission == .denied {
+                    Text("Allow Velox notifications in Settings to receive Focus changes while this app is in the background.")
+                        .font(.footnote)
+                }
+#endif
                 Button {
                     WorkFocusSettings.revokeDemoControl()
                     reload()
@@ -255,6 +183,12 @@ struct WorkFocusView: View {
         .animation(motion, value: active)
         .animation(motion, value: ready)
         .animation(motion, value: selectionConfirmed)
+#if VELOX_WORK_FOCUS_NOTICE
+        .animation(motion, value: alertPermission)
+        .task(id: scene) {
+            if scene == .active { await readAlertPermission() }
+        }
+#endif
         .animation(motion, value: demoConsent)
         .familyActivityPicker(isPresented: $picking, selection: $selection)
         .onChange(of: picking) { _, presented in
@@ -351,6 +285,12 @@ struct WorkFocusView: View {
             if !approved || demoDeviceID == nil { confirmedRevision = "" }
         }
     }
+
+#if VELOX_WORK_FOCUS_NOTICE
+    private func readAlertPermission() async {
+        alertPermission = await UNUserNotificationCenter.current().notificationSettings().authorizationStatus
+    }
+#endif
 
     private func saveSelection() {
         guard let data = try? JSONEncoder().encode(selection) else { return }

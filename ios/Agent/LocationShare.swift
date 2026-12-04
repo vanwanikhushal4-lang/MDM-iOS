@@ -2,12 +2,6 @@ import CoreLocation
 import Observation
 import SwiftUI
 
-struct LocationReport: Encodable, Sendable {
-    let latitude: Double
-    let longitude: Double
-    let accuracy: Double
-}
-
 @MainActor @Observable
 final class LocationShare: NSObject, CLLocationManagerDelegate {
     private let manager = CLLocationManager()

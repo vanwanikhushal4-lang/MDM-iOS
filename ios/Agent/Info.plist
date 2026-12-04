@@ -54,6 +54,8 @@
 		<string>UIInterfaceOrientationLandscapeLeft</string>
 		<string>UIInterfaceOrientationLandscapeRight</string>
 	</array>
+	<key>VeloxFocusKeychainGroup</key>
+	<string>$(DEVELOPMENT_TEAM).com.velox.mdm.agent.focus-notifications</string>
 	<key>VeloxStagingOrigin</key>
 	<string>$(VELOX_STAGING_ORIGIN)</string>
 	<key>VeloxStagingRoot</key>

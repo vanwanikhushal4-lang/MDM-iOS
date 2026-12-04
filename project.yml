@@ -12,8 +12,8 @@ settings:
     SWIFT_VERSION: 5.0
     MARKETING_VERSION: 0.1.0
     CURRENT_PROJECT_VERSION: 1
-targets:
-  VeloxMDM:
+targetTemplates:
+  Agent:
     type: application
     platform: iOS
     sources:
@@ -33,11 +33,12 @@ targets:
         CFBundleDisplayName: Velox MDM
         LSRequiresIPhoneOS: true
         UILaunchScreen: {}
-        UIBackgroundModes: [fetch]
+        UIBackgroundModes: [fetch, remote-notification]
         NSCameraUsageDescription: Velox MDM uses the camera to scan your organization’s enrollment QR code.
         NSLocalNetworkUsageDescription: Velox MDM connects to your organization's management server when it is on your local network.
         VeloxStagingOrigin: "$(VELOX_STAGING_ORIGIN)"
         VeloxStagingRoot: "$(VELOX_STAGING_ROOT_BASE64)"
+        VeloxFocusKeychainGroup: "$(DEVELOPMENT_TEAM).com.velox.mdm.agent.focus-notifications"
         NSLocationWhenInUseUsageDescription: Velox MDM sends a single location to your organization's IT team when you choose Share location.
         BGTaskSchedulerPermittedIdentifiers: ["com.velox.mdm.agent.refresh"]
         ITSAppUsesNonExemptEncryption: false
@@ -50,6 +51,45 @@ targets:
           - UIInterfaceOrientationPortraitUpsideDown
           - UIInterfaceOrientationLandscapeLeft
           - UIInterfaceOrientationLandscapeRight
+targets:
+  VeloxMDM:
+    templates: [Agent]
+  VeloxFocusAlerts:
+    templates: [Agent]
+    settings:
+      base:
+        PRODUCT_NAME: VeloxFocusAlerts
+      configs:
+        WorkFocus:
+          SWIFT_ACTIVE_COMPILATION_CONDITIONS: "$(inherited) VELOX_WORK_FOCUS VELOX_WORK_FOCUS_NOTICE"
+          CODE_SIGN_ENTITLEMENTS: ios/FocusAlerts.entitlements
+    dependencies:
+      - target: FocusNotification
+  FocusNotification:
+    type: app-extension
+    platform: iOS
+    sources:
+      - ios/FocusNotification/FocusNotificationService.swift
+      - ios/Agent/FocusNotificationVault.swift
+      - ios/Agent/WorkFocusPolicy.swift
+      - ios/Agent/AgentClient.swift
+      - ios/Agent/Models.swift
+    settings:
+      base:
+        APPLICATION_EXTENSION_API_ONLY: YES
+        CODE_SIGN_ENTITLEMENTS: ios/FocusNotification.entitlements
+        PRODUCT_BUNDLE_IDENTIFIER: com.velox.mdm.agent.focus-notifications
+        SWIFT_ACTIVE_COMPILATION_CONDITIONS: "$(inherited) VELOX_WORK_FOCUS VELOX_WORK_FOCUS_NOTICE"
+        TARGETED_DEVICE_FAMILY: "1,2"
+    info:
+      path: ios/FocusNotification/Info.plist
+      properties:
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.usernotifications.service
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).FocusNotificationService
+        VeloxStagingOrigin: "$(VELOX_STAGING_ORIGIN)"
+        VeloxStagingRoot: "$(VELOX_STAGING_ROOT_BASE64)"
+        VeloxFocusKeychainGroup: "$(DEVELOPMENT_TEAM).com.velox.mdm.agent.focus-notifications"
   VeloxMDMTests:
     type: bundle.unit-test
     platform: iOS
@@ -74,6 +114,12 @@ targets:
         WorkFocus:
           SWIFT_ACTIVE_COMPILATION_CONDITIONS: "$(inherited) VELOX_WORK_FOCUS"
 schemes:
+  VeloxFocusAlerts:
+    build:
+      targets:
+        VeloxFocusAlerts: all
+    run:
+      config: WorkFocus
   VeloxWorkFocus:
     build:
       targets:

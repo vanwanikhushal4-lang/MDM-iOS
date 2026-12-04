@@ -56,12 +56,16 @@ export function sendWake(config, push) {
   }, { mdm: push.magic });
 }
 
-export function sendWorkFocusWake(credentials, token, bundleID) {
+export function sendWorkFocusWake(credentials, token, bundleID, alerts = false) {
   return sendAPNs('https://api.sandbox.push.apple.com', credentials, {
     ':path': '/3/device/' + token, 'apns-topic': bundleID,
-    'apns-push-type': 'background', 'apns-priority': '5', 'apns-collapse-id': 'velox-work-focus',
+    'apns-push-type': alerts ? 'alert' : 'background', 'apns-priority': alerts ? '10' : '5',
+    'apns-collapse-id': 'velox-work-focus',
     'apns-expiration': String(Math.floor(Date.now() / 1000) + 300),
-  }, { aps: { 'content-available': 1 }, velox: 'work-focus' });
+  }, alerts ? {
+    aps: { 'mutable-content': 1, alert: { title: 'Work Focus', body: 'A Work Focus change was requested.' } },
+    velox: 'work-focus-notice',
+  } : { aps: { 'content-available': 1 }, velox: 'work-focus' });
 }
 
 function sendAPNs(origin, credentials, headers, payload) {
