@@ -192,7 +192,7 @@
                     </small>
                     <div class="apple-focus-demo" ng-if="apple.device.workFocusDemo">
                         <p role="status" ng-switch="apple.device.workFocusDemo.state">
-                            <span ng-switch-when="queued">Waiting for the iPhone to turn Focus {{ apple.device.workFocusDemo.enabled ? 'on' : 'off' }}.</span>
+                            <span ng-switch-when="queued">Focus {{ apple.device.workFocusDemo.enabled ? 'on' : 'off' }} queued. Open Velox MDM on the iPhone to apply it.</span>
                             <span ng-switch-when="error">The iPhone could not apply the request.</span>
                             <span ng-switch-when="canceled">The iPhone canceled the pending request.</span>
                         </p>
