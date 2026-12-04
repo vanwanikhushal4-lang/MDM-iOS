@@ -1,0 +1,658 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		0EBE770C5B05BBE6B46FEA7B /* VeloxMDMApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 263FE1956ACBB793C06482D9 /* VeloxMDMApp.swift */; };
+		41BEBA4036E8F8968FBE6909 /* InviteScanner.swift in Sources */ = {isa = PBXBuildFile; fileRef = 49B3B8A80C9ED2C0382F2C43 /* InviteScanner.swift */; };
+		499D0D6BF3E88791E272632A /* EnrollmentFlowTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 18C329E37D21EF16973805F7 /* EnrollmentFlowTests.swift */; };
+		5260596008FCC8C52E3A0588 /* LocationShare.swift in Sources */ = {isa = PBXBuildFile; fileRef = E78C135ECC1235B81D793100 /* LocationShare.swift */; };
+		52A8B7037288CD3868889D09 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = CF205BC3EA9FBBEFDD21954A /* PrivacyInfo.xcprivacy */; };
+		66B9183038650C8CC32AB5E0 /* AgentModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1EF99CB19ECD977760FB4684 /* AgentModel.swift */; };
+		74AAA4FCBD24C8B2DFE776F7 /* RootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FF4E5DDE048772DF15AD4004 /* RootView.swift */; };
+		85B8D33B265C6DD6510D9556 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 31F009E9092D02CD711C0515 /* Assets.xcassets */; };
+		8D538AA96F8F89A7BC074CA2 /* Design.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3070072D3B46041F0F093121 /* Design.swift */; };
+		9CD8D2AE3D5F0FE239A176BE /* Models.swift in Sources */ = {isa = PBXBuildFile; fileRef = 103C6A7D765FD6B019013B77 /* Models.swift */; };
+		A01BBBDA0F302E56C8BC1B09 /* WorkFocusView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 31C59BBBDDE2F900E6A71F64 /* WorkFocusView.swift */; };
+		E27780910C0C11C6C14959D7 /* InviteTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1F522D8822A18D5A0F91C663 /* InviteTests.swift */; };
+		EEA5C57A99DA5C44A303ABD3 /* AgentClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 58170F0FCFA290D4D399F385 /* AgentClient.swift */; };
+		F61146D2E3BFA900B45630A3 /* WorkspaceViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 13C6C334EE759BFE986D59FD /* WorkspaceViews.swift */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		09ADA689E027A3F1609674D3 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 602E378A8BDA27AEF18EB3C9 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = C60B26283FB990B61E44DA07;
+			remoteInfo = VeloxMDM;
+		};
+		2C752395C68CCF0A111236CF /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 602E378A8BDA27AEF18EB3C9 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = C60B26283FB990B61E44DA07;
+			remoteInfo = VeloxMDM;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXFileReference section */
+		103C6A7D765FD6B019013B77 /* Models.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Models.swift; sourceTree = "<group>"; };
+		13C6C334EE759BFE986D59FD /* WorkspaceViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkspaceViews.swift; sourceTree = "<group>"; };
+		18C329E37D21EF16973805F7 /* EnrollmentFlowTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EnrollmentFlowTests.swift; sourceTree = "<group>"; };
+		1EF99CB19ECD977760FB4684 /* AgentModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AgentModel.swift; sourceTree = "<group>"; };
+		1F522D8822A18D5A0F91C663 /* InviteTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InviteTests.swift; sourceTree = "<group>"; };
+		263FE1956ACBB793C06482D9 /* VeloxMDMApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VeloxMDMApp.swift; sourceTree = "<group>"; };
+		3070072D3B46041F0F093121 /* Design.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Design.swift; sourceTree = "<group>"; };
+		31C59BBBDDE2F900E6A71F64 /* WorkFocusView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkFocusView.swift; sourceTree = "<group>"; };
+		31F009E9092D02CD711C0515 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		49B3B8A80C9ED2C0382F2C43 /* InviteScanner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InviteScanner.swift; sourceTree = "<group>"; };
+		58170F0FCFA290D4D399F385 /* AgentClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AgentClient.swift; sourceTree = "<group>"; };
+		693D5CF7DB406F750CB483CE /* VeloxMDMTests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = VeloxMDMTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		93307378D8C88CBDC9DC5D64 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
+		B01CA1AF101584B5360EA995 /* VeloxMDMUITests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = VeloxMDMUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		CF205BC3EA9FBBEFDD21954A /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
+		E78C135ECC1235B81D793100 /* LocationShare.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocationShare.swift; sourceTree = "<group>"; };
+		F07004E23E3CBF0CD7BF3AD7 /* VeloxMDM.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = VeloxMDM.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		FF4E5DDE048772DF15AD4004 /* RootView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RootView.swift; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXGroup section */
+		4A26E068140A34768AD44EDA /* AgentTests */ = {
+			isa = PBXGroup;
+			children = (
+				1F522D8822A18D5A0F91C663 /* InviteTests.swift */,
+			);
+			name = AgentTests;
+			path = ios/AgentTests;
+			sourceTree = "<group>";
+		};
+		D0E24933F366173E1BCCAF4A /* Agent */ = {
+			isa = PBXGroup;
+			children = (
+				58170F0FCFA290D4D399F385 /* AgentClient.swift */,
+				1EF99CB19ECD977760FB4684 /* AgentModel.swift */,
+				31F009E9092D02CD711C0515 /* Assets.xcassets */,
+				3070072D3B46041F0F093121 /* Design.swift */,
+				93307378D8C88CBDC9DC5D64 /* Info.plist */,
+				49B3B8A80C9ED2C0382F2C43 /* InviteScanner.swift */,
+				E78C135ECC1235B81D793100 /* LocationShare.swift */,
+				103C6A7D765FD6B019013B77 /* Models.swift */,
+				CF205BC3EA9FBBEFDD21954A /* PrivacyInfo.xcprivacy */,
+				FF4E5DDE048772DF15AD4004 /* RootView.swift */,
+				263FE1956ACBB793C06482D9 /* VeloxMDMApp.swift */,
+				31C59BBBDDE2F900E6A71F64 /* WorkFocusView.swift */,
+				13C6C334EE759BFE986D59FD /* WorkspaceViews.swift */,
+			);
+			name = Agent;
+			path = ios/Agent;
+			sourceTree = "<group>";
+		};
+		DAC50DE507BD2F27E4D374D6 /* AgentUITests */ = {
+			isa = PBXGroup;
+			children = (
+				18C329E37D21EF16973805F7 /* EnrollmentFlowTests.swift */,
+			);
+			name = AgentUITests;
+			path = ios/AgentUITests;
+			sourceTree = "<group>";
+		};
+		ECD0FE1B927E958B11C8DFB8 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				F07004E23E3CBF0CD7BF3AD7 /* VeloxMDM.app */,
+				693D5CF7DB406F750CB483CE /* VeloxMDMTests.xctest */,
+				B01CA1AF101584B5360EA995 /* VeloxMDMUITests.xctest */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		F7EF23F1D57A6A84B2CBA06D = {
+			isa = PBXGroup;
+			children = (
+				D0E24933F366173E1BCCAF4A /* Agent */,
+				4A26E068140A34768AD44EDA /* AgentTests */,
+				DAC50DE507BD2F27E4D374D6 /* AgentUITests */,
+				ECD0FE1B927E958B11C8DFB8 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		01B5C1D835DD1B537429650E /* VeloxMDMUITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 3CD011086AFE05F1BDD7C148 /* Build configuration list for PBXNativeTarget "VeloxMDMUITests" */;
+			buildPhases = (
+				7DBEF2EAEEB4F0677B670FAD /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				7E0E01D9C3E57B127E8533B7 /* PBXTargetDependency */,
+			);
+			name = VeloxMDMUITests;
+			packageProductDependencies = (
+			);
+			productName = VeloxMDMUITests;
+			productReference = B01CA1AF101584B5360EA995 /* VeloxMDMUITests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
+		9957F1228EF51906417C13A9 /* VeloxMDMTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 8419542B5F83D2C1274A878F /* Build configuration list for PBXNativeTarget "VeloxMDMTests" */;
+			buildPhases = (
+				67D797B681E49B2FC6F263E9 /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				418E76729ED60A2B80B9F5EE /* PBXTargetDependency */,
+			);
+			name = VeloxMDMTests;
+			packageProductDependencies = (
+			);
+			productName = VeloxMDMTests;
+			productReference = 693D5CF7DB406F750CB483CE /* VeloxMDMTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
+		C60B26283FB990B61E44DA07 /* VeloxMDM */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 2B9BFB76EBDBCB570D96B21C /* Build configuration list for PBXNativeTarget "VeloxMDM" */;
+			buildPhases = (
+				4BC3E32DC6D847BE21E749EF /* Sources */,
+				E40D3648866654F62ABCD0F3 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = VeloxMDM;
+			packageProductDependencies = (
+			);
+			productName = VeloxMDM;
+			productReference = F07004E23E3CBF0CD7BF3AD7 /* VeloxMDM.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		602E378A8BDA27AEF18EB3C9 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+				LastUpgradeCheck = 1430;
+				TargetAttributes = {
+					01B5C1D835DD1B537429650E = {
+						TestTargetID = C60B26283FB990B61E44DA07;
+					};
+				};
+			};
+			buildConfigurationList = EB0E039121983C24C5318D89 /* Build configuration list for PBXProject "VeloxMDM" */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				Base,
+				en,
+			);
+			mainGroup = F7EF23F1D57A6A84B2CBA06D;
+			minimizedProjectReferenceProxies = 1;
+			preferredProjectObjectVersion = 77;
+			productRefGroup = ECD0FE1B927E958B11C8DFB8 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				C60B26283FB990B61E44DA07 /* VeloxMDM */,
+				9957F1228EF51906417C13A9 /* VeloxMDMTests */,
+				01B5C1D835DD1B537429650E /* VeloxMDMUITests */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		E40D3648866654F62ABCD0F3 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				85B8D33B265C6DD6510D9556 /* Assets.xcassets in Resources */,
+				52A8B7037288CD3868889D09 /* PrivacyInfo.xcprivacy in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		4BC3E32DC6D847BE21E749EF /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				EEA5C57A99DA5C44A303ABD3 /* AgentClient.swift in Sources */,
+				66B9183038650C8CC32AB5E0 /* AgentModel.swift in Sources */,
+				8D538AA96F8F89A7BC074CA2 /* Design.swift in Sources */,
+				41BEBA4036E8F8968FBE6909 /* InviteScanner.swift in Sources */,
+				5260596008FCC8C52E3A0588 /* LocationShare.swift in Sources */,
+				9CD8D2AE3D5F0FE239A176BE /* Models.swift in Sources */,
+				74AAA4FCBD24C8B2DFE776F7 /* RootView.swift in Sources */,
+				0EBE770C5B05BBE6B46FEA7B /* VeloxMDMApp.swift in Sources */,
+				A01BBBDA0F302E56C8BC1B09 /* WorkFocusView.swift in Sources */,
+				F61146D2E3BFA900B45630A3 /* WorkspaceViews.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		67D797B681E49B2FC6F263E9 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				E27780910C0C11C6C14959D7 /* InviteTests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		7DBEF2EAEEB4F0677B670FAD /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				499D0D6BF3E88791E272632A /* EnrollmentFlowTests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		418E76729ED60A2B80B9F5EE /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = C60B26283FB990B61E44DA07 /* VeloxMDM */;
+			targetProxy = 2C752395C68CCF0A111236CF /* PBXContainerItemProxy */;
+		};
+		7E0E01D9C3E57B127E8533B7 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = C60B26283FB990B61E44DA07 /* VeloxMDM */;
+			targetProxy = 09ADA689E027A3F1609674D3 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		2925DAB249D10B3270244978 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.velox.VeloxMDMUITests;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = VeloxMDM;
+			};
+			name = Release;
+		};
+		2AAC04C910D3F71927BDC9A4 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.velox.VeloxMDMUITests;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = VeloxMDM;
+			};
+			name = Debug;
+		};
+		3B03665710A498CE7E4E57E9 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 1;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"$(inherited)",
+					"DEBUG=1",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
+				MARKETING_VERSION = 0.1.0;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+		744193D8EDC002B6ABEC6B12 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.velox.VeloxMDMTests;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/VeloxMDM.app/VeloxMDM";
+			};
+			name = Debug;
+		};
+		9905EC1C85BA165453424768 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				INFOPLIST_FILE = ios/Agent/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.velox.mdm.agent;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		A71C6E101CA48E8724EFCE2A /* WorkFocus */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = ios/WorkFocus.entitlements;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				INFOPLIST_FILE = ios/Agent/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.velox.mdm.agent;
+				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited) VELOX_WORK_FOCUS";
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = WorkFocus;
+		};
+		B7275D03DA320310B30B3A0F /* WorkFocus */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.velox.VeloxMDMUITests;
+				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited) VELOX_WORK_FOCUS";
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = VeloxMDM;
+			};
+			name = WorkFocus;
+		};
+		BB354E71A8AFF41B92BEB574 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 1;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
+				MARKETING_VERSION = 0.1.0;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
+		C3175744F1372C3789573ABE /* WorkFocus */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 1;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
+				MARKETING_VERSION = 0.1.0;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.0;
+			};
+			name = WorkFocus;
+		};
+		D0647A7E6E3C3F1E4F8A0FF4 /* WorkFocus */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.velox.VeloxMDMTests;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/VeloxMDM.app/VeloxMDM";
+			};
+			name = WorkFocus;
+		};
+		DCCC76EE0F343CB7B350DD6C /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.velox.VeloxMDMTests;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/VeloxMDM.app/VeloxMDM";
+			};
+			name = Release;
+		};
+		F8B6C46E5555E2F78051B59E /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				INFOPLIST_FILE = ios/Agent/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.velox.mdm.agent;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		2B9BFB76EBDBCB570D96B21C /* Build configuration list for PBXNativeTarget "VeloxMDM" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				9905EC1C85BA165453424768 /* Debug */,
+				F8B6C46E5555E2F78051B59E /* Release */,
+				A71C6E101CA48E8724EFCE2A /* WorkFocus */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		3CD011086AFE05F1BDD7C148 /* Build configuration list for PBXNativeTarget "VeloxMDMUITests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				2AAC04C910D3F71927BDC9A4 /* Debug */,
+				2925DAB249D10B3270244978 /* Release */,
+				B7275D03DA320310B30B3A0F /* WorkFocus */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		8419542B5F83D2C1274A878F /* Build configuration list for PBXNativeTarget "VeloxMDMTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				744193D8EDC002B6ABEC6B12 /* Debug */,
+				DCCC76EE0F343CB7B350DD6C /* Release */,
+				D0647A7E6E3C3F1E4F8A0FF4 /* WorkFocus */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		EB0E039121983C24C5318D89 /* Build configuration list for PBXProject "VeloxMDM" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				3B03665710A498CE7E4E57E9 /* Debug */,
+				BB354E71A8AFF41B92BEB574 /* Release */,
+				C3175744F1372C3789573ABE /* WorkFocus */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = 602E378A8BDA27AEF18EB3C9 /* Project object */;
+}

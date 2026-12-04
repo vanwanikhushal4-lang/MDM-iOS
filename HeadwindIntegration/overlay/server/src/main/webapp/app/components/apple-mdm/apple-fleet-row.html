@@ -1,0 +1,31 @@
+<td ng-if="hasPermission('edit_devices')" class="td-checkbox"></td>
+<td ng-if="settings.columnDisplayedDeviceStatus"><span class="apple-state state-enrolled">Enrolled</span></td>
+<td ng-if="settings.columnDisplayedDeviceDate">{{(appleDevice.lastCheckIn | date:dateFormat) || '—'}}</td>
+<td ng-if="settings.columnDisplayedDeviceNumber">
+    <a class="apple-fleet-link" ui-sref="appleMdm({device: appleDevice.id})">{{appleDevice.label}}</a>
+    <span class="apple-fleet-platform">{{appleDevice.model && appleDevice.model.indexOf('iPad') === 0 ? 'iPadOS' : 'iOS'}}{{appleDevice.osVersion ? ' ' + appleDevice.osVersion : ''}}</span>
+</td>
+<td ng-if="settings.columnDisplayedDeviceImei"></td>
+<td ng-if="settings.columnDisplayedDevicePhone"></td>
+<td ng-if="settings.columnDisplayedDeviceModel">{{appleDevice.model}}</td>
+<td ng-if="settings.columnDisplayedDevicePermissionsStatus"></td>
+<td ng-if="settings.columnDisplayedDeviceAppInstallStatus"></td>
+<td ng-if="settings.columnDisplayedDeviceFilesStatus"></td>
+<td ng-if="settings.columnDisplayedDeviceConfiguration"></td>
+<td ng-if="settings.columnDisplayedDeviceDesc"></td>
+<td ng-if="settings.columnDisplayedDeviceGroup"></td>
+<td ng-if="settings.columnDisplayedLauncherVersion"></td>
+<td ng-if="settings.columnDisplayedBatteryLevel"></td>
+<td ng-if="settings.columnDisplayedDefaultLauncher"></td>
+<td ng-if="settings.columnDisplayedMdmMode"></td>
+<td ng-if="settings.columnDisplayedKioskMode"></td>
+<td ng-if="settings.columnDisplayedAndroidVersion"></td>
+<td ng-if="settings.columnDisplayedEnrollmentDate"></td>
+<td ng-if="settings.columnDisplayedSerial"></td>
+<td ng-if="settings.columnDisplayedPublicIp"></td>
+<td ng-if="settings.columnDisplayedCustom1 && commonSettings.customPropertyName1"></td>
+<td ng-if="settings.columnDisplayedCustom2 && commonSettings.customPropertyName2"></td>
+<td ng-if="settings.columnDisplayedCustom3 && commonSettings.customPropertyName3"></td>
+<td class="deviceActions">
+    <a class="btn btn-default btn-sm apple-fleet-link" ui-sref="appleMdm({device: appleDevice.id})">Manage Apple device</a>
+</td>

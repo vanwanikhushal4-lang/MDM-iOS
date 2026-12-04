@@ -1,0 +1,174 @@
+import BackgroundTasks
+import Foundation
+import Observation
+
+@MainActor @Observable
+final class AgentModel {
+    private(set) var session: Session?
+    private(set) var status: DeviceStatus?
+    private(set) var spinning = false
+    private(set) var profileOpened = false
+    private(set) var installRequests: Set<String> = []
+    private var managedSession = false
+    private var updateSequence = 0
+    private var acceptedUpdate = 0
+    private var refreshing = false
+    var error: String?
+
+    private let client = AgentClient()
+    static let refreshIdentifier = "com.velox.mdm.agent.refresh"
+
+    init() {
+        session = SessionVault.load()
+        if let managed = Session.managedConfiguration() {
+            managedSession = true
+            session = managed
+        }
+    }
+
+    var isManagedConfiguration: Bool { managedSession }
+
+    func adoptManagedConfiguration() {
+        let managed = Session.managedConfiguration()
+        if managed == session { return }
+        if let managed {
+            if !managedSession { try? SessionVault.clear() }
+            managedSession = true
+            session = managed
+        } else if managedSession {
+            managedSession = false
+            session = SessionVault.load()
+        } else {
+            return
+        }
+        status = nil
+        installRequests = []
+        error = nil
+    }
+
+    func enroll(_ address: String) async {
+        guard session == nil, !spinning else { return }
+        spinning = true
+        error = nil
+        defer { spinning = false }
+        do {
+            let invite = try Invite(address)
+            let receipt = try await client.enroll(invite)
+            guard session == nil else { throw AgentError.sessionChanged }
+            let connection = Session(server: invite.server, token: receipt.token, profileURL: receipt.profileURL)
+            try SessionVault.save(connection)
+            session = connection
+            status = receipt.status
+            profileOpened = false
+            Self.scheduleRefresh()
+        } catch is CancellationError {
+        } catch {
+            self.error = error.localizedDescription
+        }
+    }
+
+    func refresh(showError: Bool = true, showProgress: Bool = true) async {
+        guard let session, !spinning, !refreshing else { return }
+        refreshing = true
+        spinning = showProgress
+        updateSequence += 1
+        let sequence = updateSequence
+        defer {
+            spinning = false
+            refreshing = false
+        }
+        do {
+            let next = try await client.checkIn(session, report: DeviceReport.current())
+            try Task.checkCancellation()
+            guard self.session == session, sequence >= acceptedUpdate else { return }
+            acceptedUpdate = sequence
+            status = next
+            error = nil
+            if next.enrollment != .pending, session.profileURL != nil {
+                var updated = session
+                updated.profileURL = nil
+                try SessionVault.save(updated)
+                self.session = updated
+            }
+            if next.isConnected { Self.scheduleRefresh() }
+            if next.enrollment == .paired, let workAccess = next.workAccess, workAccess.state == "queued" {
+                try await client.acknowledge(workAccess, session: session)
+            }
+        } catch is CancellationError {
+        } catch {
+            guard self.session == session else { return }
+            if showError || status == nil { self.error = error.localizedDescription }
+        }
+    }
+
+    func syncWhileActive() async {
+        while !Task.isCancelled {
+            adoptManagedConfiguration()
+            if status?.enrollment != .retired {
+                await refresh(showError: false, showProgress: false)
+            }
+            do {
+                try await Task.sleep(for: .seconds(status?.isAgentOnly == true ? 3 : 15))
+            } catch {
+                return
+            }
+        }
+    }
+
+    func openedProfile() { profileOpened = true }
+
+    func reset() {
+        guard !managedSession else { return }
+        do {
+            try SessionVault.clear()
+            session = nil
+            status = nil
+            error = nil
+            profileOpened = false
+            installRequests = []
+            BGTaskScheduler.shared.cancel(taskRequestWithIdentifier: Self.refreshIdentifier)
+        } catch {
+            self.error = error.localizedDescription
+        }
+    }
+
+    func markRead(_ message: Message) async throws {
+        guard message.readAt == nil else { return }
+        try await update { try await self.client.read(message.id, session: $0) }
+    }
+
+    func reply(_ text: String, message: Message, requestID: UUID) async throws {
+        try await update { try await self.client.reply(text, id: message.id, requestID: requestID, session: $0) }
+    }
+
+    func share(_ location: LocationReport) async throws {
+        try await update { try await self.client.share(location, session: $0) }
+    }
+
+    func install(_ app: CatalogApp) async throws {
+        guard let session else { throw AgentError.sessionChanged }
+        guard !installRequests.contains(app.id) else { return }
+        installRequests.insert(app.id)
+        defer { if self.session == session { installRequests.remove(app.id) } }
+        try await client.install(app, session: session)
+        guard self.session == session else { throw AgentError.sessionChanged }
+    }
+
+    private func update(_ request: (Session) async throws -> DeviceStatus) async throws {
+        guard let session else { throw AgentError.sessionChanged }
+        updateSequence += 1
+        let sequence = updateSequence
+        let next = try await request(session)
+        guard self.session == session else { throw AgentError.sessionChanged }
+        if sequence >= acceptedUpdate {
+            acceptedUpdate = sequence
+            status = next
+        }
+    }
+
+    static func scheduleRefresh() {
+        let request = BGAppRefreshTaskRequest(identifier: refreshIdentifier)
+        request.earliestBeginDate = .now.addingTimeInterval(15 * 60)
+        try? BGTaskScheduler.shared.submit(request)
+    }
+}

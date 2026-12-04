@@ -1,0 +1,11 @@
+.DS_Store
+.build/
+DerivedData/
+**/xcuserdata/
+**/node_modules/
+Server/var/
+.env
+*.p12
+*.pem
+*.vpptoken
+*.sqlite*

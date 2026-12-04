@@ -1,0 +1,73 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Velox Simulator Controls</title>
+<style>
+:root{font:17px/1.5 -apple-system,BlinkMacSystemFont,sans-serif;color-scheme:light dark}body{max-width:42rem;margin:auto;padding:clamp(20px,5vw,55px)}h1{letter-spacing:-.04em;font-size:2.3rem;line-height:1.07}section{padding:12px 0 20px;border-top:1px solid #8887}h2{font-size:1.15rem}button{font:inherit;color:inherit;border:1px solid #8888;border-radius:9px;padding:7px 13px;margin:0 4px 6px 0;background:transparent;cursor:pointer}button:hover{background:#8882}output{display:block;min-height:2em}code{overflow-wrap:anywhere}@media(prefers-reduced-motion:no-preference){button{transition:background-color .2s,transform .15s}button:active{transform:scale(.96)}}
+</style>
+<h1>Velox Simulator Controls</h1>
+<p>Velox queues each command. A local Simulator adapter applies app installation and launch restrictions. The sample apps enforce document-sharing rules.</p>
+<p><a href="/headwind/">Open Headwind Apple devices</a></p>
+<p id="simulator-availability" role="status">Checking the demo iPhone…</p>
+<section><h2>Team Inbox installation</h2><button data-id="install">Install Team Inbox</button><button data-id="remove">Remove Team Inbox</button></section>
+<section><h2>Velox MDM</h2><button data-id="agent">Open the employee app</button></section>
+<section><h2>Work Files access</h2><button data-id="lock">Block access</button><button data-id="unlock">Allow access</button></section>
+<section><h2>Apple Maps access</h2><button data-id="blockMaps">Block Maps</button><button data-id="allowMaps">Allow Maps</button></section>
+<section><h2>Document sharing</h2><button data-id="restrict">Block work to personal</button><button data-id="reverse">Block personal to work</button><button data-id="allow">Allow both directions</button></section>
+<section><h2>Open on the iPhone</h2>
+  <button data-id="openWork" data-app="Work Files">Work Files</button>
+  <button data-id="openTeam" data-app="Team Inbox">Team Inbox</button>
+  <button data-id="openPersonal" data-app="Personal Notes">Personal Notes</button>
+  <button data-id="openMaps" data-app="Maps">Maps</button>
+</section>
+<output role="status" aria-live="polite"></output>
+<script>
+const buttons = [...document.querySelectorAll('button')];
+const out = document.querySelector('output');
+const availability = document.querySelector('#simulator-availability');
+let ready = false;
+let busy = false;
+function updateButtons() { buttons.forEach(button => button.disabled = busy || !ready); }
+async function checkSimulator() {
+  let message;
+  try {
+    const response = await fetch('/status');
+    if (!response.ok) throw Error('Demo service is unavailable.');
+    const device = await response.json();
+    ready = device.booted;
+    message = ready ? device.name + ' is running.' : 'Open ' + device.name + ' in Simulator to continue.';
+  } catch {
+    ready = false;
+    message = 'Demo service is unavailable.';
+  }
+  if (availability.textContent !== message) availability.textContent = message;
+  updateButtons();
+}
+updateButtons();
+checkSimulator();
+setInterval(() => { if (!busy && !document.hidden) checkSimulator(); }, 5000);
+for(const button of buttons) button.onclick = async () => {
+  busy = true;
+  updateButtons();
+  out.textContent = 'Sending command…';
+  try {
+    const response = await fetch('/action/' + button.dataset.id,{method:'POST',headers:{'X-Velox-Demo':'1'}});
+    if(!response.ok) throw Error(await response.text());
+    const result = await response.json();
+    const app = button.dataset.app || 'Velox MDM';
+    if (result.commandID) out.textContent = button.textContent + ' acknowledged. Command ' + result.commandID;
+    else if (result.status === 'blocked') {
+      out.textContent = 'iOS blocked ' + app + ' from opening.' +
+        (result.noticeShown ? ' See the Velox MDM notice on the iPhone.' : '');
+    }
+    else if (result.status === 'uninstalled') out.textContent = app + ' is uninstalled.';
+    else out.textContent = 'Opened ' + app + '.';
+    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      out.animate([{opacity:.45, transform:'translateY(4px)'},{opacity:1, transform:'translateY(0)'}],
+        {duration:220, easing:'cubic-bezier(.2,.75,.3,1)'});
+    }
+  } catch(e) {out.textContent = e.message;}
+  finally {
+    busy = false;
+    checkSimulator();
+  }
+};
+</script></html>

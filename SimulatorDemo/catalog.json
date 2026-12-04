@@ -1,0 +1,28 @@
+{
+  "managed": [
+    {"id":"work","name":"Work Files","color":[25,87,103],"sample":"Review the warehouse inventory on Friday."},
+    {"id":"team","name":"Team Inbox","color":[49,79,161],"sample":"Confirm the new supplier delivery window."},
+    {"id":"approvals","name":"Approvals","color":[65,94,127],"sample":"Review purchase request VX-104."},
+    {"id":"shifts","name":"Shift Planner","color":[85,64,129],"sample":"The dispatch team opens at 08:30 on Monday."},
+    {"id":"stockroom","name":"Stockroom","color":[30,106,79],"sample":"Count 24 protective cases in bin B-17."},
+    {"id":"service","name":"Service Desk","color":[138,63,87],"sample":"Replace the printer cartridge at the reception desk."},
+    {"id":"expenses","name":"Expenses","color":[131,83,42],"sample":"Attach the receipt for the site visit."},
+    {"id":"safety","name":"Safety Briefs","color":[156,69,40],"sample":"Wear eye protection in the loading bay."},
+    {"id":"checklists","name":"Site Checklists","color":[47,100,113],"sample":"Confirm the equipment inspection before opening."},
+    {"id":"training","name":"Training","color":[59,95,58],"sample":"Complete the visitor badge orientation."}
+  ],
+  "system": [
+    "com.apple.Maps",
+    "com.apple.MobileAddressBook",
+    "com.apple.DocumentsApp",
+    "com.apple.mobilecal",
+    "com.apple.reminders",
+    "com.apple.Health",
+    "com.apple.news",
+    "com.apple.mobilesafari",
+    "com.apple.mobileslideshow",
+    "com.apple.shortcuts",
+    "com.apple.Fitness",
+    "com.apple.Bridge"
+  ]
+}

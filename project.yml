@@ -1,0 +1,94 @@
+name: VeloxMDM
+configs:
+  Debug: debug
+  Release: release
+  WorkFocus: release
+options:
+  bundleIdPrefix: com.velox
+  deploymentTarget:
+    iOS: "18.0"
+settings:
+  base:
+    SWIFT_VERSION: 5.0
+    MARKETING_VERSION: 0.1.0
+    CURRENT_PROJECT_VERSION: 1
+targets:
+  VeloxMDM:
+    type: application
+    platform: iOS
+    sources:
+      - ios/Agent
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.velox.mdm.agent
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        TARGETED_DEVICE_FAMILY: "1,2"
+      configs:
+        WorkFocus:
+          SWIFT_ACTIVE_COMPILATION_CONDITIONS: "$(inherited) VELOX_WORK_FOCUS"
+          CODE_SIGN_ENTITLEMENTS: ios/WorkFocus.entitlements
+    info:
+      path: ios/Agent/Info.plist
+      properties:
+        CFBundleDisplayName: Velox MDM
+        LSRequiresIPhoneOS: true
+        UILaunchScreen: {}
+        UIBackgroundModes: [fetch]
+        NSCameraUsageDescription: Velox MDM uses the camera to scan your organization’s enrollment QR code.
+        NSLocalNetworkUsageDescription: Velox MDM connects to your organization's management server when it is on your local network.
+        VeloxStagingOrigin: "$(VELOX_STAGING_ORIGIN)"
+        VeloxStagingRoot: "$(VELOX_STAGING_ROOT_BASE64)"
+        NSLocationWhenInUseUsageDescription: Velox MDM sends a single location to your organization's IT team when you choose Share location.
+        BGTaskSchedulerPermittedIdentifiers: ["com.velox.mdm.agent.refresh"]
+        ITSAppUsesNonExemptEncryption: false
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        UISupportedInterfaceOrientations~ipad:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationPortraitUpsideDown
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+  VeloxMDMTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - ios/AgentTests
+    dependencies:
+      - target: VeloxMDM
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+  VeloxMDMUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - ios/AgentUITests
+    dependencies:
+      - target: VeloxMDM
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+      configs:
+        WorkFocus:
+          SWIFT_ACTIVE_COMPILATION_CONDITIONS: "$(inherited) VELOX_WORK_FOCUS"
+schemes:
+  VeloxWorkFocus:
+    build:
+      targets:
+        VeloxMDM: all
+    run:
+      config: WorkFocus
+    test:
+      config: WorkFocus
+      targets:
+        - VeloxMDMUITests
+  VeloxMDM:
+    build:
+      targets:
+        VeloxMDM: all
+    test:
+      targets:
+        - VeloxMDMTests
+        - VeloxMDMUITests

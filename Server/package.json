@@ -1,0 +1,9 @@
+{
+  "name": "velox-ios-mdm",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=24" },
+  "scripts": { "start": "node main.mjs", "test": "node --test test/*.test.mjs" },
+  "dependencies": { "plist": "5.1.2" }
+}

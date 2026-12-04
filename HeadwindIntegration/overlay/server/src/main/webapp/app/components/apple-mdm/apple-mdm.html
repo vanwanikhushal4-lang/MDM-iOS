@@ -1,0 +1,644 @@
+<section class="apple-mdm" ng-controller="AppleMdmController as apple">
+    <header class="apple-heading">
+        <div>
+            <h1>{{ apple.agentOnly ? 'Velox app connections' : 'Apple devices' }}</h1>
+            <p>{{ apple.agentOnly ? 'Pair an iPhone or iPad to manage work links and messages inside Velox.' : 'Manage iPhone and iPad enrollment, policies, work apps, and messages.' }}</p>
+        </div>
+        <button type="button" class="btn btn-default" ng-click="apple.refresh()" ng-disabled="apple.busy">Refresh</button>
+    </header>
+
+    <div class="alert alert-danger" ng-if="apple.error" role="alert">{{ apple.error }}</div>
+    <div class="alert alert-success" ng-if="apple.notice && !(apple.isSimulator() && apple.tab === 'commands')"
+         role="status">{{ apple.notice }}</div>
+
+    <nav class="apple-fleet-modes" aria-label="Apple device workflow" ng-if="!apple.agentOnly">
+        <button type="button" class="btn" ng-class="apple.mode === 'fleet' ? 'btn-primary' : 'btn-default'"
+                ng-click="apple.changeMode('fleet')" ng-attr-aria-pressed="{{ apple.mode === 'fleet' }}"
+                ng-disabled="apple.busy">Fleet</button>
+        <button type="button" class="btn" ng-class="apple.mode === 'ade' ? 'btn-primary' : 'btn-default'"
+                ng-click="apple.changeMode('ade')" ng-attr-aria-pressed="{{ apple.mode === 'ade' }}"
+                ng-disabled="apple.busy">Automated enrollment</button>
+        <button type="button" class="btn" ng-class="apple.mode === 'byod' ? 'btn-primary' : 'btn-default'"
+                ng-click="apple.changeMode('byod')" ng-attr-aria-pressed="{{ apple.mode === 'byod' }}"
+                ng-disabled="apple.busy">Enroll for work</button>
+    </nav>
+
+    <section class="apple-panel apple-ade" ng-if="apple.mode === 'ade'" aria-labelledby="apple-ade-title"
+             ng-attr-aria-busy="{{ apple.busy }}">
+        <h2 id="apple-ade-title">Automated Device Enrollment</h2>
+        <p>Assign a management profile to organization-owned iPhones and iPads for enrollment in Setup Assistant.</p>
+        <p ng-if="apple.ade.enabled === false">Connect this management server to Apple Business to enable automated enrollment.</p>
+        <p ng-if="apple.busy && apple.ade.enabled === null" role="status">Checking Apple Business connection…</p>
+        <p ng-if="apple.ade.enabled && !apple.busy && !apple.ade.devices.length && !apple.ade.cursor && !apple.error">
+            No iPhones or iPads are assigned to this management server in Apple Business.
+        </p>
+
+        <form class="apple-ade-confirm" ng-if="apple.ade.selection" ng-submit="apple.applyADE()">
+            <h3>{{ apple.ade.selection.action === 'assign' ? 'Assign enrollment profile' : 'Remove enrollment assignment' }}</h3>
+            <p>{{ apple.ade.selection.model }} · {{ apple.ade.selection.serial }}</p>
+            <p ng-if="apple.ade.selection.action === 'assign'">The profile makes management mandatory during the next activation.</p>
+            <p ng-if="apple.ade.selection.action === 'unassign'">This changes the next activation. Installed management stays active.</p>
+            <label ng-if="apple.ade.selection.action === 'assign'">Fleet label (optional)
+                <input class="form-control" ng-model="apple.ade.selection.label" maxlength="100">
+            </label>
+            <div class="apple-ade-actions">
+                <button class="btn btn-primary" type="submit" ng-disabled="apple.busy">Confirm</button>
+                <button class="btn btn-default" type="button" ng-disabled="apple.busy" ng-click="apple.ade.selection = null">Cancel</button>
+            </div>
+        </form>
+
+        <div class="apple-ade-list" ng-if="apple.ade.devices.length">
+            <div class="apple-ade-device" ng-repeat="device in apple.ade.devices track by device.serial"
+                 ng-class="{'apple-ade-changed': apple.ade.changedSerial === device.serial}">
+                <div><strong>{{ device.model }}</strong><small>{{ device.serial }}</small></div>
+                <div class="apple-ade-state">
+                    <span>{{ device.assigned ? 'Velox profile assigned' : device.profileAssigned ? 'Enrollment suspended' : 'No active Velox assignment' }}</span>
+                    <small ng-if="device.enrollment">Enrollment {{ device.enrollment }}</small>
+                </div>
+                <div class="apple-ade-actions">
+                    <button type="button" class="btn btn-sm btn-default" ng-if="device.deviceID"
+                            ng-click="apple.manageADE(device)" ng-disabled="apple.busy">Open device</button>
+                    <button type="button" class="btn btn-sm btn-default" ng-if="device.profileAssigned"
+                            ng-click="apple.chooseADE(device, 'unassign')" ng-disabled="apple.busy">Remove assignment</button>
+                    <button type="button" class="btn btn-sm btn-primary" ng-if="!device.assigned"
+                            ng-click="apple.chooseADE(device, 'assign')" ng-disabled="apple.busy">{{ device.profileAssigned ? 'Resume enrollment' : 'Assign profile' }}</button>
+                </div>
+            </div>
+        </div>
+        <button type="button" class="btn btn-default apple-ade-more" ng-if="apple.ade.cursor"
+                ng-click="apple.moreADE()" ng-disabled="apple.busy">Load more devices</button>
+    </section>
+
+    <section class="apple-panel apple-ade apple-work-enrollment" ng-if="apple.mode === 'byod'" aria-labelledby="apple-byod-title"
+             ng-attr-aria-busy="{{ apple.busy }}">
+        <h2 id="apple-byod-title">Enroll for work</h2>
+        <p>Add work apps and protect work data on an iPhone already in use.</p>
+        <p ng-if="apple.byod.enabled === false" role="status">
+            Connect your organization’s Managed Apple Account domain to enable enrollment.
+            <a href="https://business.apple.com/" target="_blank" rel="noopener noreferrer">Open Apple Business</a>
+        </p>
+        <p ng-if="apple.busy && apple.byod.enabled === null" role="status">Checking work enrollment setup…</p>
+        <form class="apple-enrollment-form" ng-if="apple.byod.enabled && !apple.byod.invitation" ng-submit="apple.inviteBYOD()">
+            <fieldset class="apple-enrollment-options">
+                <legend>Who owns the device?</legend>
+                <label class="apple-work-app-option" ng-class="{'apple-work-app-selected': apple.byod.draft.mode === 'ADDE'}">
+                    <input type="radio" name="work-device-owner" ng-model="apple.byod.draft.mode" value="ADDE">
+                    <span>Company</span>
+                </label>
+                <label class="apple-work-app-option" ng-class="{'apple-work-app-selected': apple.byod.draft.mode === 'BYOD'}">
+                    <input type="radio" name="work-device-owner" ng-model="apple.byod.draft.mode" value="BYOD">
+                    <span>Employee</span>
+                </label>
+            </fieldset>
+            <label>Managed Apple Account
+                <input class="form-control" type="email" ng-model="apple.byod.draft.account" maxlength="254"
+                       autocomplete="off" placeholder="name@company.com" required>
+            </label>
+            <label>Device name (optional)
+                <input class="form-control" ng-model="apple.byod.draft.label" maxlength="100">
+            </label>
+            <button class="btn btn-primary" type="submit" ng-disabled="apple.busy">Create enrollment code</button>
+        </form>
+        <div class="apple-ade-confirm apple-enrollment-result" ng-if="apple.byod.invitation">
+            <h3>{{ apple.byod.invitation.reauth ? 'Sign-in code ready' : 'Enrollment code ready' }}</h3>
+            <p ng-if="!apple.byod.invitation.reauth">On the iPhone, open <strong>Settings → General → VPN &amp; Device Management</strong> and tap
+                <strong>Sign In to Work or School Account</strong>. Sign in with <strong>{{ apple.byod.invitation.account }}</strong>
+                and enter this code within one hour.</p>
+            <p ng-if="apple.byod.invitation.reauth">Enter this code within one hour when the iPhone asks
+                <strong>{{ apple.byod.invitation.account }}</strong> to sign in again.</p>
+            <label for="apple-byod-code">{{ apple.byod.invitation.reauth ? 'Sign-in code' : 'Enrollment code' }}</label>
+            <div class="apple-inline">
+                <input id="apple-byod-code" class="form-control" readonly value="{{ apple.byod.invitation.code }}">
+                <button class="btn btn-default" type="button"
+                       ng-click="apple.copy(apple.byod.invitation.code, 'Code')">Copy</button>
+            </div>
+            <div class="apple-ade-actions">
+                <button type="button" class="btn btn-primary" ng-click="apple.openWorkDevice()" ng-disabled="apple.busy">Open device</button>
+                <button type="button" class="btn btn-default" ng-click="apple.byod.invitation = null" ng-disabled="apple.busy">Enroll another</button>
+            </div>
+        </div>
+    </section>
+
+    <div class="apple-layout" ng-if="apple.mode === 'fleet'" aria-busy="{{ apple.busy }}">
+        <aside class="apple-panel apple-fleet" aria-label="Apple fleet">
+            <h2>Fleet</h2>
+            <form ng-submit="apple.invite()" class="apple-inline">
+                <label class="sr-only" for="apple-enrollment">Device label</label>
+                <input id="apple-enrollment" class="form-control" placeholder="Device label" ng-model="apple.label" required maxlength="100">
+                <button class="btn btn-primary" type="submit" ng-disabled="apple.busy">{{ apple.agentOnly ? 'Generate pairing link' : 'New invite' }}</button>
+            </form>
+            <div ng-if="apple.invitation" class="apple-invite">
+                <label for="apple-invite-url">{{ apple.agentOnly ? 'Single-use pairing link' : 'Single-use enrollment link' }}</label>
+                <div class="apple-inline">
+                    <input id="apple-invite-url" class="form-control" readonly value="{{ apple.invitation.enrollmentURL }}">
+                    <button class="btn btn-default" type="button" ng-click="apple.copy(apple.invitation.enrollmentURL, 'Enrollment link')">Copy</button>
+                </div>
+                <small>Expires in one hour. Paste the link or scan the QR code in Velox MDM.</small>
+                <img ng-if="apple.invitation.qrImage" ng-src="{{ apple.invitation.qrImage }}"
+                     class="apple-enrollment-qr" width="150" height="150" alt="Enrollment QR code">
+            </div>
+            <p ng-if="apple.devices.length === 0 && !apple.busy && !apple.error">No devices yet.</p>
+            <div class="apple-device-list" ng-if="apple.devices.length">
+                <button type="button" ng-repeat="row in apple.devices track by row.id" class="apple-device"
+                        ng-class="{'is-selected': apple.device.deviceID === row.id}" ng-click="apple.select(row)"
+                        ng-attr-aria-pressed="{{ apple.device.deviceID === row.id }}" ng-disabled="apple.busy">
+                    <span>{{ row.label }}</span>
+                    <small>{{ row.phase }}</small>
+                </button>
+            </div>
+        </aside>
+
+        <article class="apple-panel apple-detail" ng-if="apple.device">
+            <div class="apple-device-header">
+                <div><h2>{{ apple.device.label }}</h2><p class="apple-device-id">{{ apple.device.deviceID }}</p></div>
+                <span class="apple-state" ng-class="'state-' + apple.device.enrollment">{{ apple.isSimulator() && apple.device.enrollment === 'enrolled' ? 'Simulator demo' : apple.device.enrollment }}</span>
+            </div>
+
+            <dl class="apple-metadata">
+                <div><dt>Model</dt><dd>{{ apple.device.model || 'Awaiting report' }}</dd></div>
+                <div><dt>System version</dt><dd>{{ apple.device.osVersion || 'Awaiting report' }}</dd></div>
+                <div ng-if="apple.isWorkEnrollment()"><dt>Enrollment type</dt><dd>{{ apple.device.enrollmentType === 'account-device' ? 'Company work enrollment' : 'Personal work enrollment' }}</dd></div>
+                <div ng-if="!apple.agentOnly && !apple.isWorkEnrollment()"><dt>Supervised</dt><dd>{{ apple.device.supervised === true ? 'Yes' : apple.device.supervised === false ? 'No' : 'Awaiting report' }}</dd></div>
+                <div ng-if="apple.device.managedAccount"><dt>Managed Apple Account</dt><dd>{{ apple.device.managedAccount }}</dd></div>
+                <div ng-if="!apple.agentOnly"><dt>Passcode compliance</dt><dd>{{ apple.isSimulator() ? 'Unavailable in Simulator' : apple.device.passcodeCompliant === true ? 'Compliant' : apple.device.passcodeCompliant === false ? 'Action required' : 'Awaiting report' }}</dd></div>
+                <div ng-if="!apple.agentOnly"><dt>Last MDM check-in</dt><dd>{{ (apple.device.lastCheckIn | date:'medium') || 'Pending' }}</dd></div>
+                <div><dt>Last agent check-in</dt><dd>{{ (apple.device.lastAgent | date:'medium') || 'Pending' }}</dd></div>
+            </dl>
+
+            <nav aria-label="Apple device management" class="apple-tabs">
+                <button class="btn btn-default" type="button" ng-repeat="tab in apple.tabs() track by tab"
+                        ng-click="apple.selectTab(tab)" ng-class="{'active': apple.tab === tab}"
+                        ng-attr-aria-pressed="{{ apple.tab === tab }}">{{ tab === 'work-apps' ? 'Work apps' : tab === 'work-data' ? 'Work data' : tab }}</button>
+            </nav>
+
+            <section ng-if="apple.tab === 'work-data'" class="apple-pane apple-work-data" aria-label="Work data">
+                <div class="apple-heading">
+                    <h3>Work data</h3>
+                    <span ng-if="apple.device.enrollment === 'enrolled'" class="apple-state apple-work-data-status"
+                          role="status" ng-class="{'state-enrolled': apple.workDataState() === 'Applied'}">{{ apple.workDataState() }}</span>
+                </div>
+                <p ng-if="apple.device.enrollment === 'pending'">The employee can finish enrollment in Settings on their iPhone.</p>
+                <p ng-if="apple.device.enrollment === 'retired'">Work enrollment ended.</p>
+                <form ng-if="apple.device.enrollment === 'enrolled'" class="apple-enrollment-form" ng-submit="apple.saveWorkData()">
+                    <label class="apple-work-app-option" ng-class="{'apple-work-app-selected': apple.workDataDraft.blockWorkSharing}">
+                        <input type="checkbox" ng-model="apple.workDataDraft.blockWorkSharing">
+                        <span>Keep work files and clipboard data in work apps</span>
+                    </label>
+                    <label class="apple-work-app-option" ng-class="{'apple-work-app-selected': apple.workDataDraft.allowPersonalSharing}">
+                        <input type="checkbox" ng-model="apple.workDataDraft.allowPersonalSharing">
+                        <span>Allow personal files and clipboard data into work apps</span>
+                    </label>
+                    <button type="submit" class="btn btn-primary" ng-disabled="apple.busy">Save work sharing</button>
+                </form>
+                <div ng-if="apple.device.enrollment === 'enrolled'" class="apple-work-offboard">
+                    <p ng-if="apple.workRemovalPending()" role="status">Waiting for the iPhone to remove work data.</p>
+                    <button class="btn btn-default" type="button" ng-if="!apple.workRemoval && !apple.workRemovalPending()"
+                            ng-disabled="apple.busy" ng-click="apple.workRemoval = true">Remove work access</button>
+                    <div class="apple-ade-confirm" ng-if="apple.workRemoval">
+                        <p>Remove the work enrollment, managed apps, and work data from this iPhone? Personal apps and files stay on it.</p>
+                        <button class="btn btn-danger" type="button" ng-disabled="apple.busy" ng-click="apple.removeWorkEnrollment()">Remove work data</button>
+                        <button class="btn btn-default" type="button" ng-disabled="apple.busy" ng-click="apple.workRemoval = false">Cancel</button>
+                    </div>
+                </div>
+            </section>
+
+            <section ng-if="apple.tab === 'work-apps'" class="apple-pane apple-work-apps" aria-label="Work apps">
+                <div class="apple-heading">
+                    <div>
+                        <h3>Work apps</h3>
+                        <p>{{ apple.device.assignedWorkApps.length || 0 }} assigned to {{ apple.device.label }}</p>
+                    </div>
+                    <button type="button" class="btn btn-default" ng-click="apple.toggleWorkAppEditor()"
+                            ng-if="apple.device.enrollment === 'enrolled'" ng-disabled="apple.busy">
+                        {{ apple.editWorkApps ? 'Close editor' : 'Edit work apps' }}
+                    </button>
+                </div>
+                <ul class="apple-assigned-apps" ng-if="apple.device.assignedWorkApps.length" aria-label="Assigned work apps">
+                    <li ng-repeat="app in apple.device.assignedWorkApps track by app.id">
+                        <span class="apple-app-icon" aria-hidden="true"></span>
+                        <span>{{ app.name }}</span>
+                    </li>
+                </ul>
+                <p ng-if="!apple.device.assignedWorkApps.length && !apple.editWorkApps">No work apps assigned.</p>
+                <div class="apple-work-focus" ng-if="apple.device.enrollment === 'enrolled'">
+                    <span class="apple-work-focus-title">Work Focus on device</span>
+                    <div class="apple-work-focus-state" ng-switch="apple.workFocusLabel()" role="status">
+                        <span ng-switch-default>{{ apple.workFocusLabel() }}</span>
+                    </div>
+                    <small ng-if="apple.device.workFocus.reportedAt">
+                        Reported {{ apple.device.workFocus.reportedAt | date:'medium' }}
+                    </small>
+                    <p ng-if="apple.device.workFocus.state === 'active' && !apple.device.workFocus.selectionConfirmed &&
+                              apple.device.assignedWorkApps.length">
+                        Open Work Focus on the device and tap Confirm work apps when the selections match this list.
+                    </p>
+                </div>
+                <div ng-if="apple.device.workApps" class="apple-work-access" aria-live="polite">
+                    <div>
+                        <h3 ng-switch="apple.device.workApps.state">
+                            <span ng-switch-when="active">Restriction active</span>
+                            <span ng-switch-when="off">Restrictions removed</span>
+                            <span ng-switch-when="rejected">iOS rejected the policy</span>
+                            <span ng-switch-default>Awaiting device confirmation</span>
+                        </h3>
+                        <p><span ng-repeat="app in apple.device.workApps.apps track by app.id">{{ $first ? '' : ', ' }}{{ app.name }}</span></p>
+                        <p class="apple-work-policy-hint" ng-if="apple.device.workApps.state === 'pending'">
+                            The status updates when the device replies.
+                        </p>
+                    </div>
+                    <button type="button" class="btn btn-default"
+                            ng-if="apple.device.workApps.restricted || apple.device.workApps.state === 'rejected'"
+                            ng-click="apple.publishWorkApps(false)" ng-disabled="apple.busy">Remove app restrictions</button>
+                </div>
+                <div ng-if="apple.editWorkApps && apple.device.enrollment === 'enrolled'">
+                    <p>These work apps appear on the device. Select the same apps in Work Focus to confirm the list here.</p>
+                    <div class="apple-work-app-tools">
+                        <label>Find apps <input class="form-control" ng-model="apple.workAppSearch" type="search"></label>
+                        <button type="button" class="btn btn-default" ng-click="apple.refreshApps()"
+                                ng-if="!apple.isWorkEnrollment()" ng-disabled="apple.busy">Refresh app inventory</button>
+                    </div>
+                    <fieldset class="apple-work-app-options" ng-disabled="apple.busy">
+                        <legend>{{ apple.selectedWorkApps().length }} selected</legend>
+                        <label ng-repeat="app in apple.workAppOptions | filter:apple.workAppSearch track by app.id" class="apple-work-app-option"
+                               ng-class="{'apple-work-app-selected': apple.workAppSelection[app.id]}">
+                            <input type="checkbox" ng-model="apple.workAppSelection[app.id]">
+                            <span>{{ app.name }}<small ng-if="!apple.agentOnly">{{ app.id }}</small></span>
+                        </label>
+                    </fieldset>
+                    <form ng-if="!apple.agentOnly" ng-submit="apple.addWorkApp()" class="apple-fields apple-work-app-form">
+                        <label>App name<input class="form-control" required maxlength="100" ng-model="apple.workAppDraft.name"></label>
+                        <label>Bundle ID<input class="form-control" required maxlength="199" ng-model="apple.workAppDraft.id"></label>
+                        <button type="submit" class="btn btn-default" ng-disabled="apple.busy">Add app</button>
+                    </form>
+                    <button type="button" class="btn btn-primary" ng-click="apple.saveWorkAppList()"
+                            ng-disabled="apple.busy">Save work apps</button>
+                    <button type="button" class="btn btn-default" ng-click="apple.publishWorkApps(true)"
+                            ng-if="apple.workAppsAvailable()" ng-disabled="apple.busy || !apple.selectedWorkApps().length">
+                        Restrict other apps
+                    </button>
+                </div>
+            </section>
+
+            <section ng-if="apple.tab === 'apps'" class="apple-pane apple-apps" aria-label="Apps">
+                <div class="apple-heading">
+                    <div>
+                        <h3>App inventory</h3>
+                        <p ng-if="apple.device.installedApps">{{ apple.device.installedApps.length }} installed · {{ apple.device.catalog.length }} assigned</p>
+                        <p ng-if="apple.device.lastAppInventory">Reported {{ apple.device.lastAppInventory | date:'short' }}</p>
+                        <p ng-if="apple.isWorkEnrollment()">Apps managed by your organization.</p>
+                    </div>
+                    <button type="button" class="btn btn-default" ng-click="apple.refreshApps()"
+                            ng-disabled="apple.busy || apple.device.enrollment !== 'enrolled'">Refresh app inventory</button>
+                </div>
+                <button ng-if="apple.isWorkEnrollment() && apple.device.enrollment === 'enrolled'" class="btn btn-primary"
+                        type="button" ng-attr-aria-expanded="{{ apple.showWorkAppPresets }}"
+                        ng-click="apple.showWorkAppPresets = !apple.showWorkAppPresets">Add work apps</button>
+                <div class="apple-ade-confirm apple-enrollment-result" ng-if="apple.showWorkAppPresets">
+                    <p>Assign the app to this account in Apple Business before installing.</p>
+                    <div class="apple-ade-actions">
+                        <button ng-repeat="preset in apple.workAppPresets track by preset.bundleID" type="button" class="btn btn-default"
+                                ng-click="apple.installWorkApp(preset)" ng-disabled="apple.busy || !apple.canInstallWorkApp(preset)">
+                            Install {{ preset.name }}
+                        </button>
+                        <button type="button" class="btn btn-default" ng-click="apple.selectTab('assignments')">Other apps</button>
+                    </div>
+                </div>
+                <form class="apple-fields" ng-if="apple.device.appLaunchAvailable && apple.device.enrollment === 'enrolled'"
+                      ng-submit="apple.setAppLaunch(apple.appBundleDraft, true)">
+                    <label for="apple-app-bundle">Block by bundle ID
+                        <input id="apple-app-bundle" class="form-control" ng-model="apple.appBundleDraft" placeholder="com.example.app" maxlength="200" required>
+                    </label>
+                    <button type="submit" class="btn btn-default" ng-disabled="apple.busy">Block app</button>
+                </form>
+                <label for="apple-app-search">Find an app</label>
+                <input id="apple-app-search" class="form-control" type="search" ng-model="apple.appSearch">
+                <p ng-if="apple.isSimulator() && apple.busy" class="apple-app-progress" role="status">Waiting for Simulator…</p>
+                <p ng-if="!apple.appRows.length && !apple.busy">No app inventory or assignments yet.</p>
+                <p ng-if="apple.appRows.length && !(apple.appRows | filter:apple.appSearch).length">No apps match your search.</p>
+                <div class="apple-app-list" ng-if="apple.appRows.length" ng-attr-aria-busy="{{ apple.busy }}">
+                    <article class="apple-app-card" ng-repeat="app in apple.appRows | filter:apple.appSearch track by app.bundleID">
+                        <div class="apple-app-title">
+                            <span class="apple-app-icon glyphicon glyphicon-th-large" aria-hidden="true"></span>
+                            <div>
+                                <h4>{{ app.name }}</h4>
+                                <small>{{ app.bundleID }}<span ng-if="app.version"> · {{ app.version }}</span></small>
+                            </div>
+                        </div>
+                        <div class="apple-app-badges">
+                            <span class="apple-app-badge" ng-class="{'is-awaiting': app.awaitingConsent,
+                                'is-managed': app.declarativeManaged || (!app.declarativeAssignment && app.managedState === 'Managed')}">{{ app.status }}</span>
+                            <span class="apple-app-badge is-blocked" ng-if="app.accessStatus">{{ app.accessStatus }}</span>
+                            <span class="apple-app-badge" ng-if="app.managementError">{{ app.managementError }}</span>
+                            <span class="apple-app-badge" ng-if="apple.appSettingsState(app)" role="status">{{ apple.appSettingsState(app) }}</span>
+                        </div>
+                        <div class="apple-app-buttons" ng-if="apple.device.enrollment === 'enrolled'">
+                            <button type="button" class="btn btn-default btn-sm" ng-if="app.awaitingConsent"
+                                    ng-disabled="apple.busy || apple.checkingManagedApps()" ng-click="apple.checkManagedApps()"
+                                    ng-attr-aria-label="{{ apple.checkingManagedApps() ? 'Checking' : 'Check status of' }} {{ app.name }}">
+                                {{ apple.checkingManagedApps() ? 'Checking…' : 'Check status' }}
+                            </button>
+                            <button type="button" class="btn btn-primary btn-sm" ng-if="app.canManage"
+                                    ng-disabled="apple.busy" ng-click="apple.appCommand(app, 'manage')"
+                                    ng-attr-aria-label="Manage {{ app.name }}">Manage</button>
+                            <button type="button" class="btn btn-default btn-sm" ng-if="app.canUpdate"
+                                    ng-disabled="apple.busy" ng-click="apple.appCommand(app, 'update')"
+                                    ng-attr-aria-label="Update {{ app.name }}">Update</button>
+                            <button type="button" class="btn btn-default btn-sm"
+                                    ng-if="apple.isWorkEnrollment() && app.assignment && app.managedState === 'Managed' && !app.declarativeAssignment"
+                                    ng-disabled="apple.busy" ng-click="apple.appCommand(app, 'update')"
+                                    ng-attr-aria-label="Update {{ app.name }}">Update</button>
+                            <button type="button" class="btn btn-default btn-sm" ng-if="app.assignment && app.status === 'Available'"
+                                    ng-disabled="apple.busy" ng-click="apple.appCommand(app, 'install')"
+                                    ng-attr-aria-label="Install {{ app.name }}">Install</button>
+                            <button type="button" class="btn btn-default btn-sm" ng-if="app.managedState === 'Managed' && !app.declarativeAssignment"
+                                    ng-disabled="apple.busy || app.managementQueued" ng-click="apple.isSimulator() ? apple.appCommand(app, 'remove') : (apple.appRemoval = app.bundleID)"
+                                    ng-attr-aria-label="Remove {{ app.name }}">Remove</button>
+                            <button type="button" class="btn btn-default btn-sm" ng-if="app.managedState === 'Managed' && !app.declarativeAssignment && !apple.isSimulator()"
+                                    ng-disabled="apple.busy" ng-click="apple.openAppConfiguration(app)"
+                                    ng-attr-aria-label="Configure {{ app.name }}">Configure</button>
+                            <button type="button" class="btn btn-default btn-sm" ng-if="app.declarativeAssignment.payload"
+                                    ng-disabled="apple.busy" ng-click="apple.openAppWithdrawal(app)"
+                                    ng-attr-aria-label="Withdraw {{ app.name }}">Withdraw assignment</button>
+                            <button type="button" class="btn btn-default btn-sm" ng-if="app.canRestrict"
+                                    ng-disabled="apple.busy || app.pendingAccess" ng-click="apple.appCommand(app, 'access')"
+                                    ng-attr-aria-label="{{ app.blocked ? (apple.isSimulator() ? 'Allow' : 'Remove Velox block for') : 'Block' }} {{ app.name }}">
+                                {{ app.blocked ? (apple.isSimulator() ? 'Allow' : 'Remove Velox block') : 'Block' }}
+                            </button>
+                        </div>
+                        <form class="apple-app-removal apple-enrollment-form" ng-if="apple.appSettingsDraft.bundleID === app.bundleID"
+                              ng-submit="apple.saveAppSettings()">
+                            <label ng-if="apple.appSettingsDraft.chrome">Allowed websites
+                                <textarea class="form-control" rows="3" placeholder="One site per line" ng-model="apple.appSettingsDraft.allowed"></textarea>
+                            </label>
+                            <label ng-if="apple.appSettingsDraft.chrome">Blocked websites
+                                <textarea class="form-control" rows="3" placeholder="One site per line" ng-model="apple.appSettingsDraft.blocked"></textarea>
+                            </label>
+                            <label ng-if="!apple.appSettingsDraft.chrome">Only allow this work email in Outlook
+                                <input type="email" class="form-control" maxlength="254" required ng-model="apple.appSettingsDraft.account">
+                            </label>
+                            <div class="apple-ade-actions">
+                                <button type="submit" class="btn btn-primary btn-sm" ng-disabled="apple.busy">Save app settings</button>
+                                <button type="button" class="btn btn-default btn-sm" ng-disabled="apple.busy"
+                                        ng-click="apple.appSettingsDraft = null">Cancel</button>
+                            </div>
+                        </form>
+                        <div class="apple-app-removal" ng-if="apple.appRemoval === app.bundleID">
+                            <p>Remove {{ app.name }} and its local app data from this iPhone?</p>
+                            <button type="button" class="btn btn-danger btn-sm" ng-disabled="apple.busy"
+                                    ng-click="apple.appCommand(app, 'remove')">Remove app</button>
+                            <button type="button" class="btn btn-default btn-sm" ng-disabled="apple.busy"
+                                    ng-click="apple.appRemoval = null">Cancel</button>
+                        </div>
+                    </article>
+                </div>
+            </section>
+
+            <section ng-if="apple.tab === 'device'" class="apple-pane apple-device-controls" aria-label="Device controls">
+                <h3>Device controls</h3>
+                <dl class="apple-metadata">
+                    <div><dt>Battery</dt><dd>{{ apple.device.inventory.BatteryLevel != null ? (apple.device.inventory.BatteryLevel * 100 | number:0) + '%' : 'Unavailable' }}</dd></div>
+                    <div><dt>Available storage</dt><dd>{{ apple.device.inventory.AvailableDeviceCapacity != null ? (apple.device.inventory.AvailableDeviceCapacity | number:1) + ' GB' : 'Unavailable' }}</dd></div>
+                    <div><dt>Activation Lock</dt><dd>{{ apple.device.inventory.IsActivationLockEnabled === true ? 'Enabled' : apple.device.inventory.IsActivationLockEnabled === false ? 'Disabled' : 'Unavailable' }}</dd></div>
+                    <div><dt>Managed Lost Mode</dt><dd>{{ apple.device.inventory.IsMDMLostModeEnabled === true ? 'Active' : apple.device.inventory.IsMDMLostModeEnabled === false ? 'Inactive' : 'Unavailable' }}</dd></div>
+                </dl>
+                <div class="apple-app-list">
+                    <article class="apple-app-card" ng-repeat="control in apple.deviceControls track by control.name">
+                        <div class="apple-app-title">
+                            <div><h4>{{ control.name }}</h4><small>{{ control.description }}</small></div>
+                        </div>
+                        <button type="button" class="btn btn-default btn-sm" ng-if="apple.controlAvailability(control) === 'Available'"
+                                ng-click="apple.openDeviceControl(control)" ng-attr-aria-label="Configure {{ control.name }}">Configure</button>
+                        <small ng-if="apple.controlAvailability(control) !== 'Available'">{{ apple.controlAvailability(control) }}</small>
+                    </article>
+                </div>
+            </section>
+
+            <section ng-if="apple.tab === 'commands'" class="apple-pane" aria-label="Commands">
+                <p class="apple-simulator-note" ng-if="apple.isSimulator()">
+                    This Simulator uses the local demo adapter. Passcode policies require a physical, enrolled iPhone or iPad.
+                </p>
+                <p class="apple-command-hint apple-push-status" ng-if="!apple.isSimulator() && apple.device.lastMdmPush" role="status">
+                    Last MDM push {{ apple.device.lastMdmPush.observed | date:'short' }} ·
+                    {{ apple.device.lastMdmPush.status === 200 ? 'APNs accepted' :
+                       apple.device.lastMdmPush.status ? 'APNs returned HTTP ' + apple.device.lastMdmPush.status : 'APNs unavailable' }}
+                </p>
+                <div ng-if="apple.agentOnly && apple.device.enrollment === 'paired'" class="apple-work-access">
+                    <div>
+                        <h3>Work access in Velox</h3>
+                        <p ng-switch="apple.device.workAccess.state" role="status">
+                            <span ng-switch-when="queued">{{ apple.device.workAccess.enabled ? 'Restore queued' : 'Pause queued' }} · Waiting for Velox</span>
+                            <span ng-switch-when="acknowledged">{{ apple.device.workAccess.enabled ? 'Work access restored' : 'Work access paused' }} · Acknowledged by Velox</span>
+                            <span ng-switch-default>Work links available</span>
+                        </p>
+                    </div>
+                    <button class="btn btn-primary" type="button" ng-disabled="apple.busy"
+                            ng-click="apple.changeWorkAccess(apple.device.workAccess.enabled === false)">
+                        {{ apple.device.workAccess.enabled === false ? 'Restore work access' : 'Pause work access' }}
+                    </button>
+                </div>
+                <p ng-if="apple.agentOnly && apple.device.enrollment === 'pending'">Open Velox on the iPhone or iPad and scan the pairing QR code.</p>
+                <form ng-submit="$event.preventDefault(); apple.command()" ng-if="!apple.agentOnly && apple.device.enrollment !== 'retired'">
+                    <label for="apple-command">Device command</label>
+                    <select id="apple-command" class="form-control" ng-model="apple.action" ng-change="apple.changeAction()" required
+                            ng-options="item as item.label disable when !apple.available(item) for item in apple.commandOptions() track by item.value">
+                        <option value="">Choose a command</option>
+                    </select>
+                    <p class="apple-command-hint" ng-if="apple.action.value === 'homeScreenLayout'">
+                        The layout uses the apps published under Assignments. Use
+                        {{ apple.supportsAppSettings() ? 'Set app access' : 'Set restrictions' }} to control which apps can open.
+                    </p>
+                    <p class="apple-command-hint" ng-if="apple.action.value === 'appAccess'">
+                        Fill in either the allowed list or the blocked list.
+                    </p>
+                    <p class="apple-command-hint" ng-if="apple.action.value === 'passcode'">
+                        After the device installs the profile, Velox requests a fresh compliance report. The user may need to change the passcode in Settings.
+                    </p>
+                    <p class="apple-command-hint" ng-if="apple.action.appLicensing">
+                        Apple must confirm an Apps and Books license for this device before installation starts.
+                    </p>
+                    <p class="apple-command-hint" ng-if="apple.action.value === 'setDeclarativeApp'">
+                        iOS keeps the managed app installed. For an App Store app, assign its Apps and Books license first.
+                    </p>
+                    <p class="apple-command-hint" ng-if="apple.action.value === 'removeDeclarativeApp'">
+                        iOS uninstalls the app when it receives the updated assignment.
+                    </p>
+                    <div class="apple-field" ng-repeat="field in apple.visibleFields() track by field.name">
+                        <label for="apple-command-{{ field.name }}">{{ field.label }}</label>
+                        <textarea ng-if="field.type === 'json' || field.type === 'textarea' || field.type === 'lines'" id="apple-command-{{ field.name }}"
+                                  class="form-control" rows="4" ng-model="apple.form[field.name]" ng-required="!field.optional"></textarea>
+                        <select ng-if="field.type === 'choice'" id="apple-command-{{ field.name }}" class="form-control"
+                                ng-model="apple.form[field.name]" ng-options="item.value as item.label for item in field.choices">
+                            <option value="">Use default</option>
+                        </select>
+                        <input ng-if="field.type === 'number'" type="number" id="apple-command-{{ field.name }}" class="form-control"
+                               ng-model="apple.form[field.name]" ng-required="!field.optional" min="1">
+                        <input ng-if="!field.type" id="apple-command-{{ field.name }}" class="form-control"
+                               ng-model="apple.form[field.name]" ng-required="!field.optional">
+                    </div>
+                    <p ng-if="apple.isWorkEnrollment() && (apple.action.value === 'installApp' || apple.action.value === 'installAgent')">
+                        Assign the app license to this Managed Apple Account in Apps and Books before sending the command.
+                    </p>
+                    <button class="btn" ng-class="apple.action.danger ? 'btn-danger' : 'btn-primary'" type="submit"
+                            ng-disabled="apple.busy || !apple.action">Submit command</button>
+                </form>
+                <p ng-if="apple.isSimulator() && apple.busy && apple.action && !apple.notice" class="apple-simulator-result" role="status">
+                    Waiting for the Simulator to reply…
+                </p>
+                <p ng-if="apple.isSimulator() && apple.notice" class="apple-simulator-result" role="status">{{ apple.notice }}</p>
+                <details ng-if="apple.isWorkEnrollment() && apple.device.enrollment === 'enrolled'">
+                    <summary>Request account reauthentication</summary>
+                    <p>The device pauses management until the employee enters a new one-time code in Settings.</p>
+                    <button class="btn btn-default" type="button" ng-click="apple.reauthorizeBYOD()" ng-disabled="apple.busy">Generate reauthentication code</button>
+                </details>
+                <details class="apple-certificate-report" ng-if="apple.device.managedCertificates">
+                    <summary>Managed certificates</summary>
+                    <div class="table-responsive">
+                        <p>Reported {{ apple.device.managedCertificates.observed | date:'medium' }}</p>
+                        <p ng-if="!apple.device.managedCertificates.items.length">The device reported no managed certificates.</p>
+                        <table class="table" ng-if="apple.device.managedCertificates.items.length">
+                            <thead><tr><th scope="col">Certificate</th><th scope="col">Kind</th><th scope="col">Expires</th></tr></thead>
+                            <tbody><tr ng-repeat="certificate in apple.device.managedCertificates.items track by $index">
+                                <td>{{ certificate.name }}</td>
+                                <td>{{ certificate.identity ? 'Identity' : 'Certificate' }}</td>
+                                <td>{{ (certificate.expires | date:'mediumDate') || 'Unavailable' }}</td>
+                            </tr></tbody>
+                        </table>
+                    </div>
+                </details>
+                <details class="apple-declarative-app-report" ng-if="apple.device.declarativeApps.length">
+                    <summary>Required app assignments</summary>
+                    <div class="table-responsive">
+                        <table class="table">
+                            <thead><tr><th scope="col">App</th><th scope="col">Assignment</th><th scope="col">Device status</th></tr></thead>
+                            <tbody><tr ng-repeat="app in apple.device.declarativeApps track by app.bundleID">
+                                <td>{{ app.status.name || app.bundleID }}<small ng-if="app.status.name">{{ app.bundleID }}</small></td>
+                                <td>{{ app.configurationState }}
+                                    <small ng-if="app.payload.InstallBehavior.Version">Pinned version ID {{ app.payload.InstallBehavior.Version }}</small>
+                                </td>
+                                <td>{{ app.status.state || 'Awaiting report' }}
+                                    <small ng-if="app.status.version">Version {{ app.status.version }}</small>
+                                    <small ng-if="app.status.updateState">Update {{ app.status.updateState }}</small>
+                                    <small ng-if="app.status.observed">Reported {{ app.status.observed | date:'medium' }}</small>
+                                    <details ng-if="app.status.reasons.length"><summary>Device details</summary><pre>{{ app.status.reasons | json }}</pre></details>
+                                </td>
+                            </tr></tbody>
+                        </table>
+                    </div>
+                </details>
+                <h3>Command history</h3>
+                <p ng-if="!apple.device.commands.length">There are no commands for this device.</p>
+                <div class="table-responsive" ng-if="apple.device.commands.length">
+                    <table class="table">
+                        <thead><tr><th scope="col">Command</th><th scope="col">Status</th><th scope="col">Queued</th></tr></thead>
+                        <tbody><tr ng-repeat="command in apple.device.commands track by command.id">
+                            <td>{{ command.response.app ? (command.response.app.operation === 'manageApp' ? 'Manage ' : 'Update ') + command.response.app.bundleID :
+                                command.response.license ? 'Install licensed app ' + command.response.license.storeID :
+                                command.action === 'effectiveRestrictions' ? 'Query effective restrictions' :
+                                command.action === 'certificates' ? 'Query managed certificates' :
+                                command.action === 'setDeclarativeApp' ? 'Require managed app' :
+                                command.action === 'removeDeclarativeApp' ? 'Withdraw required app' :
+                                command.action === 'passcode' ? 'Set passcode policy' :
+                                command.action === 'security' ? 'Query passcode and security' :
+                                command.action === 'agentWorkAccess' ? 'Velox work access' : command.action }}</td>
+                            <td>
+                                {{ command.state === 'licensing' ? 'Waiting for Apple license' : command.state }}
+                                <small class="apple-license-state" ng-if="command.response.license.state === 'assigned'">
+                                    License confirmed {{ command.response.license.observed | date:'medium' }}
+                                </small>
+                                <small ng-if="command.response.license.error">{{ command.response.license.error }}</small>
+                                <small ng-if="command.response.app.state">App state {{ command.response.app.state }}</small>
+                                <small ng-if="command.response.app.rejection">{{ command.response.app.rejection }}</small>
+                                <small ng-if="command.response.receivedAt">Device reply {{ command.response.receivedAt | date:'medium' }}</small>
+                                <small ng-repeat="error in command.response.errors">{{ error.USEnglishDescription || error.LocalizedDescription }}</small>
+                                <details class="apple-restrictions-report" ng-if="command.response.restrictions">
+                                    <summary>Restrictions reported by iOS</summary>
+                                    <pre>{{ command.response.restrictions | json }}</pre>
+                                </details>
+                            </td>
+                            <td>{{ command.created | date:'short' }}</td>
+                        </tr></tbody>
+                    </table>
+                </div>
+                <details ng-if="apple.device.inventory || apple.device.location || apple.device.sharedLocation">
+                    <summary>Inventory and location reports</summary>
+                    <pre ng-if="apple.device.inventory">{{ apple.device.inventory | json }}</pre>
+                    <div ng-if="apple.device.location"><strong>Managed Lost Mode</strong><pre>{{ apple.device.location | json }}</pre></div>
+                    <div ng-if="apple.device.sharedLocation"><strong>User-shared location</strong><pre>{{ apple.device.sharedLocation | json }}</pre></div>
+                </details>
+            </section>
+
+            <section ng-if="apple.tab === 'assignments'" class="apple-pane" aria-label="Assignments">
+                <h3>{{ apple.agentOnly ? 'Work links' : 'Work apps' }}</h3>
+                <p ng-if="apple.isWorkEnrollment()">Work apps use Apps and Books licenses assigned to the Managed Apple Account.</p>
+                <div class="apple-item" ng-repeat="app in apple.assignment.catalog track by app.id">
+                    <span>{{ app.name }} <small>{{ apple.agentOnly ? app.openURL : app.bundleID }}</small></span>
+                    <button type="button" class="btn btn-default btn-sm" ng-click="apple.editApp(app)">Edit</button>
+                    <button type="button" class="btn btn-default btn-sm" ng-click="apple.assignment.catalog.splice($index, 1)">Remove</button>
+                </div>
+                <form ng-submit="apple.addApp()" class="apple-fields">
+                    <label>{{ apple.agentOnly ? 'Link name' : 'App name' }}<input class="form-control" ng-model="apple.appDraft.name" required maxlength="100"></label>
+                    <label ng-if="!apple.agentOnly">Bundle ID<input class="form-control" ng-model="apple.appDraft.bundleID" required maxlength="180"></label>
+                    <label ng-if="!apple.agentOnly">App Store ID<input class="form-control" type="number" ng-model="apple.appDraft.storeID" min="1" ng-required="apple.isWorkEnrollment()"></label>
+                    <label ng-if="!apple.agentOnly && !apple.isWorkEnrollment()">Enterprise manifest URL<input class="form-control" type="url" ng-model="apple.appDraft.manifestURL"></label>
+                    <label>Open URL<input class="form-control" type="url" ng-model="apple.appDraft.openURL" ng-required="apple.agentOnly"></label>
+                    <label class="apple-checkbox" ng-if="!apple.agentOnly && !apple.isWorkEnrollment()"><input type="checkbox" ng-model="apple.appDraft.deviceLicensed"> Assigned device license</label>
+                    <button type="submit" class="btn btn-default">{{ apple.agentOnly ? 'Save link to draft' : 'Save app to draft' }}</button>
+                </form>
+                <h3>Resources</h3>
+                <div class="apple-item" ng-repeat="resource in apple.assignment.resources track by resource.id">
+                    <span>{{ resource.title }}</span>
+                    <button type="button" class="btn btn-default btn-sm" ng-click="apple.editResource(resource)">Edit</button>
+                    <button type="button" class="btn btn-default btn-sm" ng-click="apple.assignment.resources.splice($index, 1)">Remove</button>
+                </div>
+                <form ng-submit="apple.addResource()" class="apple-fields">
+                    <label>Resource title<input class="form-control" ng-model="apple.resourceDraft.title" required maxlength="120"></label>
+                    <label>HTTPS link<input class="form-control" type="url" ng-model="apple.resourceDraft.url" required></label>
+                    <button type="submit" class="btn btn-default">Save resource to draft</button>
+                </form>
+                <h3>IT support link</h3>
+                <form ng-submit="apple.saveAssignments()" class="apple-fields">
+                    <label>Label<input class="form-control" ng-model="apple.assignment.support.title" maxlength="100"></label>
+                    <label>HTTPS link<input class="form-control" type="url" ng-model="apple.assignment.support.url"></label>
+                    <label class="apple-checkbox" ng-if="!apple.agentOnly"><input type="checkbox" ng-model="apple.assignment.allowLocationShare"> Let users share a one-time location</label>
+                    <button type="submit" class="btn btn-primary" ng-disabled="apple.busy || apple.device.enrollment === 'retired'">Publish assignments</button>
+                </form>
+            </section>
+
+            <section ng-if="apple.tab === 'messages'" class="apple-pane" aria-label="Messages">
+                <form ng-submit="apple.sendMessage()">
+                    <label for="apple-message-title">Subject</label>
+                    <input id="apple-message-title" class="form-control" ng-model="apple.message.title" maxlength="120" required>
+                    <label for="apple-message-body" class="apple-field">Message</label>
+                    <textarea id="apple-message-body" class="form-control" ng-model="apple.message.body" maxlength="8000" rows="4" required></textarea>
+                    <button type="submit" class="btn btn-primary" ng-disabled="apple.busy || apple.device.enrollment === 'retired'">Send message</button>
+                </form>
+                <h3>Inbox history</h3>
+                <details ng-repeat="message in apple.device.inbox track by message.id" class="apple-message">
+                    <summary>{{ message.title }} <small>{{ message.readAt ? 'Read' : 'Unread' }}</small></summary>
+                    <p>{{ message.body }}</p>
+                    <p ng-repeat="reply in message.replies track by reply.id"><strong>Reply</strong> {{ reply.body }}</p>
+                    <button type="button" class="btn btn-default btn-sm" ng-click="apple.deleteMessage(message)" ng-disabled="apple.busy">Remove from inbox</button>
+                </details>
+            </section>
+
+            <section ng-if="apple.tab === 'updates'" class="apple-pane" aria-label="Software updates">
+                <h3>Apple software update requirement</h3>
+                <form ng-submit="apple.saveUpdate(false)" class="apple-fields">
+                    <label>Target OS version<input class="form-control" ng-model="apple.update.version" placeholder="26.5" required></label>
+                    <label>Device-local deadline<input class="form-control" ng-model="apple.update.deadline" placeholder="2027-01-05T22:00:00" required></label>
+                    <label>Build version (optional)<input class="form-control" ng-model="apple.update.build"></label>
+                    <button type="submit" class="btn btn-primary" ng-disabled="apple.busy || apple.device.enrollment !== 'enrolled'">Set update requirement</button>
+                    <button type="button" class="btn btn-default" ng-click="apple.saveUpdate(true)"
+                            ng-disabled="apple.busy || !apple.device.softwareUpdate">Remove requirement</button>
+                </form>
+                <details ng-if="apple.device.declarativeStatus"><summary>Latest declarative status report</summary>
+                    <pre>{{ apple.device.declarativeStatus | json }}</pre>
+                </details>
+            </section>
+        </article>
+        <article class="apple-panel apple-empty" ng-if="!apple.device">
+            <h2>Device details</h2>
+            <p>Choose a device in the fleet to see its enrollment and manage it.</p>
+        </article>
+    </div>
+</section>
