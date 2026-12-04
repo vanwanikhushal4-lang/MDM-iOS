@@ -11,6 +11,7 @@ struct WorkFocusReport: Encodable, Sendable {
     var confirmedRevision: String? = nil
     var demoConsent: String? = nil
     var appliedCommandID: String? = nil
+    var appPushToken: String? = nil
 }
 
 struct WorkFocusCommand: Codable, Sendable {
@@ -28,6 +29,7 @@ enum WorkFocusSettings {
     static let demoDeviceKey = "work-focus-demo-device"
     static let maximum = 50
     static let store = ManagedSettingsStore(named: .init("velox-work-focus"))
+    static var appPushToken: String?
 
     static var approved: Bool { AuthorizationCenter.shared.authorizationStatus == .approved }
 
@@ -54,7 +56,8 @@ enum WorkFocusSettings {
         let consent = UserDefaults.standard.string(forKey: demoConsentKey)
         return .init(state: active ? .active : .off,
                      confirmedRevision: active || consent != nil ? UserDefaults.standard.string(forKey: confirmationKey) : nil,
-                     demoConsent: consent, appliedCommandID: commandID)
+                     demoConsent: consent, appliedCommandID: commandID,
+                     appPushToken: consent == nil ? nil : appPushToken)
     }
 
     static func enableDemoControl(deviceID: String) {

@@ -4,6 +4,7 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createService } from './service.mjs';
 import { validatePair } from './credentials.mjs';
+import { veloxAppID } from './protocol.mjs';
 import { readADEConfig } from './apple-enrollment.mjs';
 import { readBYODConfig } from './user-enrollment.mjs';
 import { readAppsBooksConfig } from './app-licenses.mjs';
@@ -35,6 +36,13 @@ const host = baseURL.hostname.replace(/^\[|\]$/g, '');
 if (!tlsCertificate.checkHost(host) && !tlsCertificate.checkIP(host)) throw new Error('TLS certificate must match MDM_BASE_URL.');
 const config = { organization: required('MDM_ORGANIZATION'), base: baseURL.origin, dbPath, adminToken, storageKey, tls, agentOnly };
 config.workFocusDemo = process.env.VELOX_WORK_FOCUS_DEMO === '1';
+if (config.workFocusDemo && (process.env.VELOX_WORK_FOCUS_APNS_CERT || process.env.VELOX_WORK_FOCUS_APNS_KEY)) {
+  const cert = file('VELOX_WORK_FOCUS_APNS_CERT');
+  const key = file('VELOX_WORK_FOCUS_APNS_KEY');
+  const identity = validatePair(cert, key, 'Work Focus app APNs');
+  if (!identity.subject.split('\n').includes('UID=' + veloxAppID)) throw new Error('Use an APNs app certificate for ' + veloxAppID + '.');
+  config.workFocusAPNs = { cert, key };
+}
 config.appStoreCountry = (process.env.MDM_APP_STORE_COUNTRY || 'US').toLowerCase();
 if (!/^[a-z]{2}$/.test(config.appStoreCountry)) throw new Error('MDM_APP_STORE_COUNTRY must be a two-letter storefront code.');
 if (!agentOnly) {

@@ -1,6 +1,6 @@
 import { timingSafeEqual, randomUUID } from 'node:crypto';
 import { createServer } from 'node:https';
-import { issueProfile, sendWake } from './credentials.mjs';
+import { issueProfile, sendWake, sendWorkFocusWake } from './credentials.mjs';
 import { RequestError, appAccessDeclaration, appLaunchProfileCommand, buildCommand, httpsURL, identifier, managedInstall, readPlist, requireValue,
   requireUserLicensedApp, simulatorAppAccessCommand, softwareDeclaration, string, veloxAppID, workAppsProfileCommand } from './protocol.mjs';
 import { digest, now, openStore, secret } from './store.mjs';
@@ -20,6 +20,7 @@ const workAppsConfiguration = 'velox.work-apps.configuration';
 const workAppsActivation = 'velox.work-apps.activation';
 const workFocusStates = new Set(['active', 'off', 'permissionRequired']);
 const workFocusUUID = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/;
+const appPushTokenPattern = /^(?:[a-f0-9]{2}){8,256}$/;
 const maxBody = 768 * 1024;
 const chromeBundle = 'com.google.chrome.ios';
 const outlookBundle = 'com.microsoft.office.outlook';
@@ -159,6 +160,8 @@ export function createService(config) {
     FROM app_launch_profiles p JOIN commands c ON c.id = p.command WHERE p.device = ? AND p.bundle = ?`);
   const adminDigest = Buffer.from(digest(config.adminToken), 'hex');
   const wake = config.wake ?? (push => sendWake(config, push));
+  const wakeWorkFocus = config.wakeWorkFocus ?? (config.workFocusAPNs &&
+    (token => sendWorkFocusWake(config.workFocusAPNs, token, veloxAppID)));
   let sending = false;
 
   function isSimulator(udid, inventory = {}) {
@@ -430,6 +433,7 @@ export function createService(config) {
       ...(focusDemoAvailable && internal ? { workFocusDemo: {
         optedIn: Boolean(focusConsent),
         ready: Boolean(focusConsent && workAppRevision && agentReport.workFocus.confirmedRevision === workAppRevision),
+        backgroundPushReady: Boolean(wakeWorkFocus && focusConsent && agentReport.workFocus.appPushToken),
         state: focusDemo?.state ?? null,
         enabled: focusDemo ? Boolean(focusDemo.enabled) : null,
       } } : {}),
@@ -686,6 +690,15 @@ export function createService(config) {
       const status = store.atomic(() => {
         const current = store.details(device.id);
         if (current.phase === 'retired') return publicStatus(current);
+        if (current.phase === 'enrolled' && report.workFocus?.demoConsent) {
+          const newToken = input.workFocus.appPushToken;
+          const previous = json(current.reported, {}).workFocus;
+          if (typeof newToken === 'string' && appPushTokenPattern.test(newToken)) {
+            report.workFocus.appPushToken = store.seal(newToken);
+          } else if (previous?.demoConsent === report.workFocus.demoConsent && previous.appPushToken) {
+            report.workFocus.appPushToken = previous.appPushToken;
+          }
+        }
         const token = req.headers.authorization.match(authenticatedToken)[1];
         const managed = current.managed_agent && digest(token) === current.managed_agent;
         db.prepare(`UPDATE devices SET last_agent = ?, reported = ?,
@@ -961,6 +974,7 @@ export function createService(config) {
     }
     if (route === 'commands' && req.method === 'POST' && !resource) {
       const input = await readJSON(req);
+      const previousFocusCommand = input.action === 'workFocusDemo' ? focusDemoForDevice.get(id)?.command : null;
       const commandID = store.atomic(() => {
         const current = store.details(id);
         if (agentOnly) {
@@ -1063,6 +1077,14 @@ export function createService(config) {
         requireValue(input.action !== 'unenroll' || input.confirm === id, 'Confirm unenrollment with the exact device ID.');
         return store.queue(id, input.action, command);
       });
+      if (input.action === 'workFocusDemo' && wakeWorkFocus && commandID !== previousFocusCommand) {
+        const report = json(store.details(id).reported, {}).workFocus;
+        if (report?.appPushToken) {
+          Promise.resolve().then(() => wakeWorkFocus(store.unseal(report.appPushToken))).then(status => {
+            if (status !== 200) console.warn('Work Focus background notification returned APNs status %s.', status);
+          }).catch(() => console.warn('Work Focus background notification could not reach APNs.'));
+        }
+      }
       return send(res, 202, { commandID });
     }
     throw new RequestError(404, 'Route not found.');

@@ -50,20 +50,32 @@ export async function issueProfile(config, accountEnrollment) {
 }
 
 export function sendWake(config, push) {
+  return sendAPNs('https://api.push.apple.com', { cert: config.apnsCert, key: config.apnsKey }, {
+    ':path': '/3/device/' + push.token, 'apns-topic': config.topic,
+    'apns-push-type': 'mdm', 'apns-expiration': String(Math.floor(Date.now() / 1000) + 3600),
+  }, { mdm: push.magic });
+}
+
+export function sendWorkFocusWake(credentials, token, bundleID) {
+  return sendAPNs('https://api.sandbox.push.apple.com', credentials, {
+    ':path': '/3/device/' + token, 'apns-topic': bundleID,
+    'apns-push-type': 'background', 'apns-priority': '5', 'apns-collapse-id': 'velox-work-focus',
+    'apns-expiration': String(Math.floor(Date.now() / 1000) + 300),
+  }, { aps: { 'content-available': 1 }, velox: 'work-focus' });
+}
+
+function sendAPNs(origin, credentials, headers, payload) {
   return new Promise((resolve, reject) => {
-    const client = connect('https://api.push.apple.com', { cert: config.apnsCert, key: config.apnsKey });
+    const client = connect(origin, credentials);
     const timer = setTimeout(() => client.destroy(new Error('APNs timed out.')), 10_000);
     client.once('error', reject);
     client.once('close', () => clearTimeout(timer));
-    const stream = client.request({
-      ':method': 'POST', ':path': '/3/device/' + push.token, 'apns-topic': config.topic,
-      'apns-push-type': 'mdm', 'apns-expiration': String(Math.floor(Date.now() / 1000) + 3600),
-    });
+    const stream = client.request({ ':method': 'POST', ...headers });
     let status;
     stream.on('response', headers => { status = headers[':status']; });
     stream.on('data', () => {});
     stream.once('end', () => { client.close(); resolve(status); });
     stream.on('error', error => { client.destroy(); reject(error); });
-    stream.end(JSON.stringify({ mdm: push.magic }));
+    stream.end(JSON.stringify(payload));
   });
 }

@@ -9,7 +9,11 @@ import { lab } from './lab.mjs';
 
 test('Work Focus demo isolates devices, requires consent and the assigned app list, and acknowledges only the latest command', async () => {
   const directory = await mkdtemp(join(tmpdir(), 'velox-focus-demo-'));
-  const { api, config, server, store } = await lab(directory, 0, { workFocusDemo: true });
+  const backgroundWakes = [];
+  const { api, config, server, store } = await lab(directory, 0, {
+    workFocusDemo: true,
+    wakeWorkFocus: async token => { backgroundWakes.push(token); return 200; },
+  });
   try {
     const admin = { auth: config.adminToken };
     async function testPhone(label) {
@@ -38,14 +42,21 @@ test('Work Focus demo isolates devices, requires consent and the assigned app li
     const on = { ...off, state: 'active' };
     assert.equal((await first.checkIn({ state: 'off', demoConsent: consent })).workFocusDemoAvailable, true);
     assert.equal((await first.send(true)).status, 409);
+    const appPushToken = 'ab'.repeat(32);
+    await first.checkIn({ ...off, appPushToken });
     await first.checkIn(off);
+    const optedIn = await first.details();
+    assert.equal(optedIn.workFocusDemo.backgroundPushReady, true);
+    assert.equal(JSON.stringify(optedIn).includes(appPushToken), false);
 
     const enable = await first.send(true);
     assert.equal(enable.status, 202);
     assert.equal((await first.send(true)).data.commandID, enable.data.commandID);
+    assert.deepEqual(backgroundWakes, [appPushToken]);
     const command = (await first.checkIn(off)).workFocusCommand;
     assert.deepEqual(command, { id: enable.data.commandID, enabled: true, consent, revision });
     assert.equal((await second.checkIn(on)).workFocusCommand, null);
+    assert.equal((await second.details()).workFocusDemo.backgroundPushReady, false);
     assert.equal((await first.details()).workFocusDemo.state, 'queued');
     await first.checkIn({ ...on, appliedCommandID: command.id });
     assert.equal((await first.details()).workFocusDemo.state, 'acknowledged');
@@ -65,6 +76,7 @@ test('Work Focus demo isolates devices, requires consent and the assigned app li
     await first.send(true);
     await first.checkIn({ state: 'off' });
     assert.equal((await first.details()).workFocusDemo.state, 'canceled');
+    assert.equal((await first.details()).workFocusDemo.backgroundPushReady, false);
     assert.equal((await first.send(true)).status, 409);
 
     config.workFocusDemo = false;
