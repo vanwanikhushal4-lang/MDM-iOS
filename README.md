@@ -82,6 +82,8 @@ Set `APPLE_MDM_BACKENDS_FILE` in the Headwind/Tomcat environment to a private fi
 
 Build and deploy Headwind using its existing Maven and Tomcat setup. An operator with `edit_devices` and fleet-wide access for the assigned customer can open **Apple devices** in the sidebar. Each mapped customer should have its own Apple service and its own admin token. The browser uses the existing Headwind session and the Apple service’s admin token stays on the server.
 
+To refresh the Apple devices web assets in an already integrated staging WAR, run `python3 HeadwindIntegration/package_console.py existing.war updated.war` and deploy `updated.war`. The command updates the console bundle and its browser cache validators.
+
 Active Apple enrollments also appear in the regular **Devices** table for those operators. Use the platform filter to show only iPhones and iPads, or select the device name to open Apple management. The list reads each enrollment from the customer’s Apple service. The Android list continues to use Headwind’s PostgreSQL device records.
 
 Use **Apps** to search the device-reported inventory, install assigned apps, and remove managed apps. Device Enrollment can report installed apps through Apple’s `InstalledApplicationList` query. User Enrollment exposes the managed work app inventory. Open **More → Device controls** to see available inventory and supervision requirements. App icons use bundled images and Apple App Store artwork when available. Private or unavailable apps use an initial. Set `MDM_APP_STORE_COUNTRY` to the two-letter storefront for the device fleet. The default is `US`. [Apple’s device management commands](https://developer.apple.com/documentation/devicemanagement/commands-and-queries)
