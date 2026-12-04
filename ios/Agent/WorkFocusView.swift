@@ -9,12 +9,23 @@ struct WorkFocusReport: Encodable, Sendable {
     }
     let state: State
     var confirmedRevision: String? = nil
+    var demoConsent: String? = nil
+    var appliedCommandID: String? = nil
+}
+
+struct WorkFocusCommand: Codable, Sendable {
+    let id: String
+    let enabled: Bool
+    let consent: String
+    let revision: String?
 }
 
 @MainActor
 enum WorkFocusSettings {
     static let selectionKey = "work-focus-apps"
     static let confirmationKey = "work-focus-confirmed-revision"
+    static let demoConsentKey = "work-focus-demo-consent"
+    static let demoDeviceKey = "work-focus-demo-device"
     static let maximum = 50
     static let store = ManagedSettingsStore(named: .init("velox-work-focus"))
 
@@ -29,28 +40,74 @@ enum WorkFocusSettings {
     }
 
     static func isApplied(_ selection: FamilyActivitySelection) -> Bool {
-        (1...maximum).contains(selection.applicationTokens.count) &&
-            selection.categoryTokens.isEmpty && selection.webDomainTokens.isEmpty &&
-            store.shield.applicationCategories == .all(except: selection.applicationTokens)
+        isValid(selection) && store.shield.applicationCategories == .all(except: selection.applicationTokens)
     }
 
-    static func report() -> WorkFocusReport {
+    static func isValid(_ selection: FamilyActivitySelection) -> Bool {
+        (1...maximum).contains(selection.applicationTokens.count) &&
+            selection.categoryTokens.isEmpty && selection.webDomainTokens.isEmpty
+    }
+
+    static func report(commandID: String? = nil) -> WorkFocusReport {
         guard approved else { return .init(state: .permissionRequired) }
-        guard isApplied(savedSelection()) else { return .init(state: .off) }
-        return .init(state: .active,
-                     confirmedRevision: UserDefaults.standard.string(forKey: confirmationKey))
+        let active = isApplied(savedSelection())
+        let consent = UserDefaults.standard.string(forKey: demoConsentKey)
+        return .init(state: active ? .active : .off,
+                     confirmedRevision: active || consent != nil ? UserDefaults.standard.string(forKey: confirmationKey) : nil,
+                     demoConsent: consent, appliedCommandID: commandID)
+    }
+
+    static func enableDemoControl(deviceID: String) {
+        UserDefaults.standard.set(deviceID, forKey: demoDeviceKey)
+        UserDefaults.standard.set(UUID().uuidString.lowercased(), forKey: demoConsentKey)
+    }
+
+    static func revokeDemoControl() {
+        let defaults = UserDefaults.standard
+        guard defaults.string(forKey: demoConsentKey) != nil else { return }
+        store.clearAllSettings()
+        defaults.removeObject(forKey: demoConsentKey)
+        defaults.removeObject(forKey: demoDeviceKey)
+    }
+
+    static func clearStaleDemoSelection(deviceID: String, revision: String?) -> Bool {
+        let defaults = UserDefaults.standard
+        guard defaults.string(forKey: demoDeviceKey) == deviceID,
+              defaults.string(forKey: confirmationKey) != revision,
+              store.shield.applicationCategories != nil else { return false }
+        store.clearAllSettings()
+        return true
+    }
+
+    static func apply(_ command: WorkFocusCommand, deviceID: String, revision: String?) -> Bool {
+        let defaults = UserDefaults.standard
+        guard approved, defaults.string(forKey: demoDeviceKey) == deviceID,
+              defaults.string(forKey: demoConsentKey) == command.consent else { return false }
+        if command.enabled {
+            let selection = savedSelection()
+            if let revision, command.revision == revision, defaults.string(forKey: confirmationKey) == revision,
+               isValid(selection) {
+                store.shield.applicationCategories = .all(except: selection.applicationTokens)
+            }
+        } else {
+            store.clearAllSettings()
+        }
+        return true
     }
 }
 
 struct WorkFocusView: View {
     let assignedApps: [WorkApp]
     let assignmentRevision: String?
+    let demoDeviceID: String?
+    let demoUpdate: Int
     let onReportChanged: () -> Void
     private static let minimum = 6
     private var store: ManagedSettingsStore { WorkFocusSettings.store }
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var scene
     @AppStorage(WorkFocusSettings.confirmationKey) private var confirmedRevision = ""
+    @AppStorage(WorkFocusSettings.demoConsentKey) private var demoConsent: String?
     @State private var selection = FamilyActivitySelection(includeEntireCategory: false)
     @State private var approved = false
     @State private var active = false
@@ -58,6 +115,7 @@ struct WorkFocusView: View {
     @State private var picking = false
     @State private var confirming = false
     @State private var confirmingAssignment = false
+    @State private var confirmingDemo = false
     @State private var error: String?
 
     private var count: Int { selection.applicationTokens.count }
@@ -69,7 +127,7 @@ struct WorkFocusView: View {
     private var selectionValid: Bool { approved && individualAppsOnly && (1...WorkFocusSettings.maximum).contains(count) }
     private var ready: Bool { selectionValid && (assignedCount == nil ? count >= targetCount : count == targetCount) }
     private var selectionConfirmed: Bool {
-        active && ready && assignmentRevision == confirmedRevision
+        (active || demoDeviceID != nil) && ready && assignmentRevision == confirmedRevision
     }
     private var motion: Animation? {
         reduceMotion ? nil : .spring(response: 0.46, dampingFraction: 0.82)
@@ -79,7 +137,7 @@ struct WorkFocusView: View {
         if !approved { return "Screen Time permission needed" }
         if !individualAppsOnly { return "Choose individual apps" }
         if count > WorkFocusSettings.maximum { return "Choose up to \(WorkFocusSettings.maximum) apps" }
-        if ready { return "Ready to start" }
+        if ready { return demoConsent == nil ? "Ready to set up" : "Waiting for Headwind" }
         return assignedCount == nil ? "Choose at least \(targetCount) work apps" : "Choose \(targetCount) work apps"
     }
 
@@ -109,7 +167,9 @@ struct WorkFocusView: View {
                 .foregroundStyle(Palette.leaf)
                 .contentTransition(reduceMotion ? .identity : .numericText())
                 .accessibilityIdentifier("work-focus-count")
-            Text(active && !ready
+            Text(demoConsent != nil ? "Headwind controls this demo. Disconnect to restore access on this iPhone."
+                 : demoDeviceID != nil ? "Match the work app list, then allow Headwind to start and end the demo."
+                 : active && !ready
                  ? "End Focus, then select the \(targetCount) apps shown in Work apps."
                  : !active && assignedCount != nil && count > targetCount
                  ? "Remove extra apps below until the selection matches Work apps."
@@ -117,7 +177,16 @@ struct WorkFocusView: View {
                  : "Start focus to keep the selected apps available and shield other eligible apps.")
                 .font(.subheadline).foregroundStyle(.white.opacity(0.85))
             if let error { InlineError(text: error) }
-            if active {
+            if demoConsent != nil {
+                Button {
+                    WorkFocusSettings.revokeDemoControl()
+                    reload()
+                    onReportChanged()
+                } label: {
+                    focusButton("Disconnect demo control", icon: "link.badge.minus")
+                }
+                .accessibilityIdentifier("work-focus-disconnect-demo")
+            } else if active {
                 if ready && assignmentRevision != nil {
                     if selectionConfirmed {
                         Label("Work apps confirmed on this iPhone", systemImage: "checkmark.circle.fill")
@@ -151,7 +220,17 @@ struct WorkFocusView: View {
                     focusButton(count == 0 ? "Choose Work Apps" : "Edit Work Apps", icon: "square.grid.2x2")
                 }
                 .accessibilityIdentifier("work-focus-choose")
-                if ready {
+                if ready && demoDeviceID != nil {
+                    Button {
+                        if selectionConfirmed { confirmingDemo = true }
+                        else { confirmingAssignment = true }
+                    } label: {
+                        focusButton(selectionConfirmed ? "Allow console control" : "Confirm work apps",
+                                    icon: selectionConfirmed ? "link" : "checkmark.circle")
+                    }
+                    .accessibilityIdentifier(selectionConfirmed ? "work-focus-allow-demo" : "work-focus-confirm-work-apps")
+                    .transition(reduceMotion ? .identity : .opacity.combined(with: .offset(y: 8)))
+                } else if ready {
                     Button { confirming = true } label: {
                         focusButton("Start Focus", icon: "lock")
                     }
@@ -173,6 +252,7 @@ struct WorkFocusView: View {
         .animation(motion, value: active)
         .animation(motion, value: ready)
         .animation(motion, value: selectionConfirmed)
+        .animation(motion, value: demoConsent)
         .familyActivityPicker(isPresented: $picking, selection: $selection)
         .onChange(of: picking) { _, presented in
             if !presented && approved { saveSelection() }
@@ -189,8 +269,22 @@ struct WorkFocusView: View {
         } message: {
             Text("Confirm these are the apps you selected for Work Focus. Headwind will show the list as confirmed.\n\n\(assignedApps.map(\.name).joined(separator: ", "))")
         }
+        .confirmationDialog("Allow Headwind to control Work Focus?", isPresented: $confirmingDemo, titleVisibility: .visible) {
+            Button("Allow console control") {
+                guard let demoDeviceID, selectionConfirmed, WorkFocusSettings.approved else { return }
+                WorkFocusSettings.enableDemoControl(deviceID: demoDeviceID)
+                onReportChanged()
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("Headwind can shield apps outside your work list on this test iPhone. You can disconnect here at any time.")
+        }
         .onAppear { reload() }
-        .onChange(of: assignmentRevision) { confirmingAssignment = false }
+        .onChange(of: assignmentRevision) {
+            confirmingAssignment = false
+            confirmingDemo = false
+        }
+        .onChange(of: demoUpdate) { reload() }
         .onChange(of: scene) { _, phase in
             if phase == .active && !picking { reload() }
         }
@@ -203,7 +297,7 @@ struct WorkFocusView: View {
                     Label(token)
                         .font(.subheadline)
                         .frame(maxWidth: .infinity, alignment: .leading)
-                    if !active {
+                    if !active && demoConsent == nil {
                         Button {
                             selection.applicationTokens.remove(token)
                             saveSelection()
@@ -251,7 +345,7 @@ struct WorkFocusView: View {
         active = approved && WorkFocusSettings.isApplied(selection)
         if !active {
             if store.shield.applicationCategories != nil { store.clearAllSettings() }
-            confirmedRevision = ""
+            if !approved || demoDeviceID == nil { confirmedRevision = "" }
         }
     }
 
@@ -275,8 +369,8 @@ struct WorkFocusView: View {
     }
 
     private func confirmAssignment() {
-        guard active, ready, let assignmentRevision, WorkFocusSettings.approved,
-              WorkFocusSettings.isApplied(selection) else { return }
+        guard ready, let assignmentRevision, WorkFocusSettings.approved,
+              demoDeviceID != nil || WorkFocusSettings.isApplied(selection) else { return }
         confirmedRevision = assignmentRevision
         onReportChanged()
     }

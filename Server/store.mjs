@@ -58,6 +58,10 @@ export function openStore(path, key) {
     CREATE TABLE IF NOT EXISTS work_app_assignments (
       device TEXT PRIMARY KEY REFERENCES devices(id), apps TEXT NOT NULL, revision TEXT
     );
+    CREATE TABLE IF NOT EXISTS work_focus_demo (
+      device TEXT PRIMARY KEY REFERENCES devices(id), command TEXT NOT NULL, enabled INTEGER NOT NULL,
+      consent TEXT NOT NULL, revision TEXT, state TEXT NOT NULL
+    );
     CREATE TABLE IF NOT EXISTS mdm_push_receipts (
       device TEXT PRIMARY KEY REFERENCES devices(id), observed TEXT NOT NULL, status INTEGER
     );
@@ -279,6 +283,7 @@ export function openStore(path, key) {
     db.prepare('DELETE FROM agent_work_access WHERE device = ?').run(id);
     db.prepare('DELETE FROM work_app_policies WHERE device = ?').run(id);
     db.prepare('DELETE FROM work_app_assignments WHERE device = ?').run(id);
+    db.prepare('DELETE FROM work_focus_demo WHERE device = ?').run(id);
     db.prepare('DELETE FROM work_data_policies WHERE device = ?').run(id);
     db.prepare('DELETE FROM managed_app_configurations WHERE device = ?').run(id);
     db.prepare('DELETE FROM mdm_push_receipts WHERE device = ?').run(id);

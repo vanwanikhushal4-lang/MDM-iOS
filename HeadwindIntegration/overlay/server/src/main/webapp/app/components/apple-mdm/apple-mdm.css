@@ -97,6 +97,11 @@
 .apple-work-focus-title { font-size: 12px; }
 .apple-work-focus-state { font-weight: 600; }
 .apple-work-focus p { margin: 5px 0 0; }
+.apple-focus-demo .apple-app-buttons { margin-top: 10px; }
+.apple-focus-demo [role="status"]:empty { display: none; }
+@media (prefers-reduced-motion: no-preference) {
+    .apple-focus-demo, .apple-focus-demo [role="status"] > span { animation: apple-fleet-appear 260ms cubic-bezier(.2,.8,.25,1) both; }
+}
 .apple-work-app-tools { display: flex; align-items: end; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
 .apple-work-app-tools label { flex: 1 1 180px; margin: 0; }
 .apple-work-apps .apple-work-access { margin-bottom: 14px; }

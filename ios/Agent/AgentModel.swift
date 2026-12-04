@@ -9,6 +9,9 @@ final class AgentModel {
     private(set) var spinning = false
     private(set) var profileOpened = false
     private(set) var installRequests: Set<String> = []
+#if VELOX_WORK_FOCUS
+    private(set) var workFocusDemoUpdate = 0
+#endif
     private var managedSession = false
     private var updateSequence = 0
     private var acceptedUpdate = 0
@@ -41,6 +44,10 @@ final class AgentModel {
         } else {
             return
         }
+#if VELOX_WORK_FOCUS
+        WorkFocusSettings.revokeDemoControl()
+        workFocusDemoUpdate += 1
+#endif
         status = nil
         installRequests = []
         error = nil
@@ -68,6 +75,7 @@ final class AgentModel {
     }
 
     func refresh(showError: Bool = true, showProgress: Bool = true) async {
+        adoptManagedConfiguration()
         guard let session, !spinning, !refreshing else { return }
         refreshing = true
         spinning = showProgress
@@ -84,6 +92,26 @@ final class AgentModel {
             acceptedUpdate = sequence
             status = next
             error = nil
+#if VELOX_WORK_FOCUS
+            if next.workFocusDemoAvailable != true || !WorkFocusSettings.approved {
+                if UserDefaults.standard.string(forKey: WorkFocusSettings.demoConsentKey) != nil {
+                    WorkFocusSettings.revokeDemoControl()
+                    workFocusDemoUpdate += 1
+                }
+            } else {
+                if WorkFocusSettings.clearStaleDemoSelection(deviceID: next.deviceID, revision: next.workAppRevision) {
+                    workFocusDemoUpdate += 1
+                }
+                if let command = next.workFocusCommand,
+                   WorkFocusSettings.apply(command, deviceID: next.deviceID, revision: next.workAppRevision) {
+                    workFocusDemoUpdate += 1
+                    let report = DeviceReport.current(workFocusCommandID: command.id)
+                    _ = try await client.checkIn(session, report: report)
+                    try Task.checkCancellation()
+                    guard self.session == session, sequence >= acceptedUpdate else { return }
+                }
+            }
+#endif
             if next.enrollment != .pending, session.profileURL != nil {
                 var updated = session
                 updated.profileURL = nil
@@ -108,7 +136,12 @@ final class AgentModel {
                 await refresh(showError: false, showProgress: false)
             }
             do {
-                try await Task.sleep(for: .seconds(status?.isAgentOnly == true ? 3 : 15))
+#if VELOX_WORK_FOCUS
+                let quickSync = status?.isAgentOnly == true || status?.workFocusDemoAvailable == true
+#else
+                let quickSync = status?.isAgentOnly == true
+#endif
+                try await Task.sleep(for: .seconds(quickSync ? 3 : 15))
             } catch {
                 return
             }
@@ -121,6 +154,10 @@ final class AgentModel {
         guard !managedSession else { return }
         do {
             try SessionVault.clear()
+#if VELOX_WORK_FOCUS
+            WorkFocusSettings.revokeDemoControl()
+            workFocusDemoUpdate += 1
+#endif
             session = nil
             status = nil
             error = nil

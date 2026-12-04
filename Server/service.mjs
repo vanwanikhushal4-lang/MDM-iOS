@@ -19,6 +19,7 @@ const appAccessConfiguration = 'velox.app-access.configuration';
 const workAppsConfiguration = 'velox.work-apps.configuration';
 const workAppsActivation = 'velox.work-apps.activation';
 const workFocusStates = new Set(['active', 'off', 'permissionRequired']);
+const workFocusUUID = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/;
 const maxBody = 768 * 1024;
 const chromeBundle = 'com.google.chrome.ios';
 const outlookBundle = 'com.microsoft.office.outlook';
@@ -151,6 +152,7 @@ export function createService(config) {
   const workAppsForDevice = db.prepare(`SELECT w.*, c.state AS commandState
     FROM work_app_policies w JOIN commands c ON c.id = w.command WHERE w.device = ? AND w.transport IN ('profile', 'declaration')`);
   const workAppAssignment = db.prepare('SELECT apps, revision FROM work_app_assignments WHERE device = ?');
+  const focusDemoForDevice = db.prepare('SELECT * FROM work_focus_demo WHERE device = ?');
   const appLaunchProfiles = db.prepare(`SELECT p.bundle, p.requested, p.applied, p.command, c.state
     FROM app_launch_profiles p JOIN commands c ON c.id = p.command WHERE p.device = ?`);
   const appLaunchProfile = db.prepare(`SELECT p.requested, p.applied, p.command, c.state
@@ -350,6 +352,30 @@ export function createService(config) {
     }
   }
 
+  function assignmentRevision(deviceID, assignment, apps) {
+    return apps.length ? assignment.revision ?? digest(deviceID + ':' + assignment.apps) : null;
+  }
+
+  function queueFocusDemo(device, enabled) {
+    requireValue(config.workFocusDemo === true && !agentOnly, 'The Work Focus demo is disabled.', 409);
+    requireValue(typeof enabled === 'boolean', 'Choose whether Work Focus is on.');
+    const report = json(device.reported, {}).workFocus;
+    requireValue(report?.demoConsent && report.state !== 'permissionRequired', 'Allow console control on the test iPhone first.', 409);
+    const assignment = workAppAssignment.get(device.id);
+    const revision = assignmentRevision(device.id, assignment, json(assignment?.apps, []));
+    requireValue(!enabled || revision && report.confirmedRevision === revision,
+      'Confirm the published work apps on the test iPhone first.', 409);
+    const previous = focusDemoForDevice.get(device.id);
+    if (previous?.state === 'queued' && previous.enabled === Number(enabled) &&
+        previous.consent === report.demoConsent && previous.revision === revision) return previous.command;
+    const command = randomUUID();
+    db.prepare(`INSERT INTO work_focus_demo(device,command,enabled,consent,revision,state) VALUES(?,?,?,?,?,'queued')
+      ON CONFLICT(device) DO UPDATE SET command=excluded.command,enabled=excluded.enabled,
+        consent=excluded.consent,revision=excluded.revision,state=excluded.state`)
+      .run(device.id, command, Number(enabled), report.demoConsent, revision);
+    return command;
+  }
+
   function publicStatus(device, internal = false) {
     const user = userForDevice.get(device.id);
     const content = db.prepare('SELECT * FROM content WHERE device = ?').get(device.id);
@@ -365,9 +391,11 @@ export function createService(config) {
     const assignedWorkApps = showWork && !agentOnly
       ? workAppAssignment.get(device.id) : null;
     const assignedApps = json(assignedWorkApps?.apps, []);
-    const workAppRevision = assignedApps.length
-      ? assignedWorkApps.revision ?? digest(device.id + ':' + assignedWorkApps.apps) : null;
+    const workAppRevision = assignmentRevision(device.id, assignedWorkApps, assignedApps);
     const workFocusReport = internal && !agentOnly && device.phase === 'enrolled' ? agentReport.workFocus : null;
+    const focusDemoAvailable = config.workFocusDemo === true && !agentOnly && device.phase === 'enrolled';
+    const focusDemo = focusDemoAvailable ? focusDemoForDevice.get(device.id) : null;
+    const focusConsent = agentReport.workFocus?.demoConsent;
     const inbox = visible ? db.prepare(`SELECT id, title, body, created, read_at AS readAt FROM messages
       WHERE device = ? AND deleted = 0 ORDER BY created DESC, rowid DESC LIMIT 100`).all(device.id) : [];
     for (const item of inbox) {
@@ -399,6 +427,17 @@ export function createService(config) {
       ...(internal ? { locationSharingEnabled: content?.allow_location === 1 } : {}),
       canShareLocation: device.phase === 'enrolled' && content?.allow_location === 1,
       workApps, assignedWorkApps: assignedApps, workAppRevision,
+      ...(focusDemoAvailable && internal ? { workFocusDemo: {
+        optedIn: Boolean(focusConsent),
+        ready: Boolean(focusConsent && workAppRevision && agentReport.workFocus.confirmedRevision === workAppRevision),
+        state: focusDemo?.state ?? null,
+        enabled: focusDemo ? Boolean(focusDemo.enabled) : null,
+      } } : {}),
+      ...(focusDemoAvailable && !internal ? { workFocusDemoAvailable: true,
+        workFocusCommand: focusDemo?.state === 'queued' && focusDemo.consent === focusConsent ? {
+          id: focusDemo.command, enabled: Boolean(focusDemo.enabled), consent: focusDemo.consent, revision: focusDemo.revision,
+        } : null,
+      } : {}),
       ...(internal ? { workFocus: workFocusReport ? {
         state: workFocusReport.state,
         reportedAt: device.last_agent,
@@ -636,7 +675,11 @@ export function createService(config) {
       if (!agentOnly && workFocusStates.has(input.workFocus?.state)) {
         const { state, confirmedRevision } = input.workFocus;
         report.workFocus = { state };
-        if (state === 'active' && typeof confirmedRevision === 'string' && /^[a-f0-9]{64}$/.test(confirmedRevision)) {
+        const consent = input.workFocus.demoConsent;
+        if (config.workFocusDemo === true && state !== 'permissionRequired' && typeof consent === 'string' && workFocusUUID.test(consent)) {
+          report.workFocus.demoConsent = consent;
+        }
+        if ((state === 'active' || report.workFocus.demoConsent) && typeof confirmedRevision === 'string' && /^[a-f0-9]{64}$/.test(confirmedRevision)) {
           report.workFocus.confirmedRevision = confirmedRevision;
         }
       }
@@ -648,6 +691,16 @@ export function createService(config) {
         db.prepare(`UPDATE devices SET last_agent = ?, reported = ?,
           agent = CASE WHEN ? THEN NULL ELSE agent END WHERE id = ?`)
           .run(now(), JSON.stringify(report), managed ? 1 : 0, device.id);
+        const focus = config.workFocusDemo === true && current.phase === 'enrolled' ? focusDemoForDevice.get(device.id) : null;
+        if (focus?.state === 'queued') {
+          const observed = report.workFocus;
+          if (observed?.demoConsent !== focus.consent) {
+            db.prepare("UPDATE work_focus_demo SET state = 'canceled' WHERE device = ?").run(device.id);
+          } else if (input.workFocus?.appliedCommandID === focus.command) {
+            const applied = focus.enabled ? observed.state === 'active' && observed.confirmedRevision === focus.revision : observed.state === 'off';
+            db.prepare('UPDATE work_focus_demo SET state = ? WHERE device = ?').run(applied ? 'acknowledged' : 'error', device.id);
+          }
+        }
         return publicStatus(store.details(device.id));
       });
       return send(res, 200, status);
@@ -915,6 +968,7 @@ export function createService(config) {
           return queueWorkAccess(current, input.enabled);
         }
         requireValue(current.phase === 'enrolled', 'Active device enrollment is required.', 409);
+        if (input.action === 'workFocusDemo') return queueFocusDemo(current, input.enabled);
         if (input.action === 'simulatorAppAccess') {
           requireValue(!user && config.simulator?.udid === current.udid &&
             config.simulator?.blockable.includes(input.bundleID), 'This app control is available in the Velox Simulator demo.', 409);

@@ -1,0 +1,78 @@
+import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { test } from 'node:test';
+import { digest, secret } from '../store.mjs';
+import { lab } from './lab.mjs';
+
+test('Work Focus demo isolates devices, requires consent and the assigned app list, and acknowledges only the latest command', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'velox-focus-demo-'));
+  const { api, config, server, store } = await lab(directory, 0, { workFocusDemo: true });
+  try {
+    const admin = { auth: config.adminToken };
+    async function testPhone(label) {
+      const { data: { id } } = await api('POST', '/api/admin/invites', { label }, admin);
+      const agent = { auth: secret() };
+      store.db.prepare("UPDATE devices SET phase='enrolled',agent=? WHERE id=?").run(digest(agent.auth), id);
+      const path = '/api/admin/devices/' + id;
+      const apps = [{ id: 'com.apple.mobilecal', name: 'Calendar' }];
+      const publish = list => api('PUT', path + '/work-apps', { apps: list }, admin);
+      const details = async () => (await api('GET', path, null, admin)).data;
+      const send = enabled => api('POST', path + '/commands', { action: 'workFocusDemo', enabled }, admin);
+      const checkIn = async workFocus => (await api('POST', '/api/agent/checkin', {
+        model: 'iPhone', osVersion: '27.2', appVersion: '1', workFocus,
+      }, agent)).data;
+      assert.equal((await publish(apps)).status, 200);
+      return { publish, details, send, checkIn };
+    }
+
+    const first = await testPhone('First demo iPhone');
+    const second = await testPhone('Second demo iPhone');
+    assert.equal((await first.send(true)).status, 409);
+
+    const consent = randomUUID();
+    const revision = (await first.details()).workAppRevision;
+    const off = { state: 'off', demoConsent: consent, confirmedRevision: revision };
+    const on = { ...off, state: 'active' };
+    assert.equal((await first.checkIn({ state: 'off', demoConsent: consent })).workFocusDemoAvailable, true);
+    assert.equal((await first.send(true)).status, 409);
+    await first.checkIn(off);
+
+    const enable = await first.send(true);
+    assert.equal(enable.status, 202);
+    assert.equal((await first.send(true)).data.commandID, enable.data.commandID);
+    const command = (await first.checkIn(off)).workFocusCommand;
+    assert.deepEqual(command, { id: enable.data.commandID, enabled: true, consent, revision });
+    assert.equal((await second.checkIn(on)).workFocusCommand, null);
+    assert.equal((await first.details()).workFocusDemo.state, 'queued');
+    await first.checkIn({ ...on, appliedCommandID: command.id });
+    assert.equal((await first.details()).workFocusDemo.state, 'acknowledged');
+    assert.equal((await first.details()).workFocus.state, 'active');
+
+    const disable = await first.send(false);
+    await first.checkIn({ ...off, appliedCommandID: command.id });
+    assert.equal((await first.details()).workFocusDemo.state, 'queued');
+    await first.checkIn({ ...on, appliedCommandID: disable.data.commandID });
+    assert.equal((await first.details()).workFocusDemo.state, 'error');
+    const retry = await first.send(false);
+    assert.equal((await first.checkIn(on)).workFocusCommand.id, retry.data.commandID);
+    await first.checkIn({ ...off, appliedCommandID: retry.data.commandID });
+    assert.equal((await first.details()).workFocusDemo.state, 'acknowledged');
+    assert.equal((await first.details()).workFocus.state, 'off');
+
+    await first.send(true);
+    await first.checkIn({ state: 'off' });
+    assert.equal((await first.details()).workFocusDemo.state, 'canceled');
+    assert.equal((await first.send(true)).status, 409);
+
+    config.workFocusDemo = false;
+    assert.equal((await second.checkIn(on)).workFocusDemoAvailable, undefined);
+    assert.equal((await second.send(false)).status, 409);
+  } finally {
+    await new Promise(resolve => server.close(resolve));
+    store.db.close();
+    await rm(directory, { recursive: true, force: true });
+  }
+});

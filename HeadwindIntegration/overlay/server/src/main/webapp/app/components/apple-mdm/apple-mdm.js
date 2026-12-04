@@ -774,6 +774,12 @@
             if (focus.selectionConfirmed) return 'Focus active · ' + vm.device.assignedWorkApps.length + ' work apps confirmed';
             return 'Focus active · Work apps awaiting confirmation';
         };
+        vm.setWorkFocusDemo = function (enabled) {
+            var id = vm.device.deviceID;
+            return run(function () {
+                return queueAppCommand(id, { action: 'workFocusDemo', enabled: enabled }).then(function () { return show(id, false); });
+            });
+        };
         function pendingFleetDevice() {
             if (closed || !vm.device) return;
             if (vm.tab === 'commands' && vm.device.enrollment !== 'retired' &&

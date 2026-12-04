@@ -34,6 +34,7 @@ const tlsCertificate = validatePair(tls.cert, tls.key, 'TLS server');
 const host = baseURL.hostname.replace(/^\[|\]$/g, '');
 if (!tlsCertificate.checkHost(host) && !tlsCertificate.checkIP(host)) throw new Error('TLS certificate must match MDM_BASE_URL.');
 const config = { organization: required('MDM_ORGANIZATION'), base: baseURL.origin, dbPath, adminToken, storageKey, tls, agentOnly };
+config.workFocusDemo = process.env.VELOX_WORK_FOCUS_DEMO === '1';
 config.appStoreCountry = (process.env.MDM_APP_STORE_COUNTRY || 'US').toLowerCase();
 if (!/^[a-z]{2}$/.test(config.appStoreCountry)) throw new Error('MDM_APP_STORE_COUNTRY must be a two-letter storefront code.');
 if (!agentOnly) {

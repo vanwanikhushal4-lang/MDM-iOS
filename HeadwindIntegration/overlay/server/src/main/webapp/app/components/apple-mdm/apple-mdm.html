@@ -190,7 +190,22 @@
                     <small ng-if="apple.device.workFocus.reportedAt">
                         Reported {{ apple.device.workFocus.reportedAt | date:'medium' }}
                     </small>
-                    <p ng-if="apple.device.workFocus.state === 'active' && !apple.device.workFocus.selectionConfirmed &&
+                    <div class="apple-focus-demo" ng-if="apple.device.workFocusDemo">
+                        <p role="status" ng-switch="apple.device.workFocusDemo.state">
+                            <span ng-switch-when="queued">Waiting for the iPhone to turn Focus {{ apple.device.workFocusDemo.enabled ? 'on' : 'off' }}.</span>
+                            <span ng-switch-when="error">The iPhone could not apply the request.</span>
+                            <span ng-switch-when="canceled">The iPhone canceled the pending request.</span>
+                        </p>
+                        <p ng-if="!apple.device.workFocusDemo.optedIn">Allow console control in Work Focus on the test iPhone.</p>
+                        <p ng-if="apple.device.workFocusDemo.optedIn && !apple.device.workFocusDemo.ready">Confirm the published work apps on the iPhone.</p>
+                        <div class="apple-app-buttons" ng-if="apple.device.workFocusDemo.optedIn">
+                            <button class="btn btn-primary btn-sm" type="button" ng-click="apple.setWorkFocusDemo(true)"
+                                    ng-disabled="apple.busy || !apple.device.workFocusDemo.ready || (apple.device.workFocusDemo.state === 'queued' && apple.device.workFocusDemo.enabled)">Turn Focus on</button>
+                            <button class="btn btn-default btn-sm" type="button" ng-click="apple.setWorkFocusDemo(false)"
+                                    ng-disabled="apple.busy || (apple.device.workFocusDemo.state === 'queued' && !apple.device.workFocusDemo.enabled)">Turn Focus off</button>
+                        </div>
+                    </div>
+                    <p ng-if="!apple.device.workFocusDemo && apple.device.workFocus.state === 'active' && !apple.device.workFocus.selectionConfirmed &&
                               apple.device.assignedWorkApps.length">
                         Open Work Focus on the device and tap Confirm work apps when the selections match this list.
                     </p>

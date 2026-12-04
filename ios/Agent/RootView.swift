@@ -37,7 +37,9 @@ struct RootView: View {
             NavigationStack {
                 ScrollView {
                     WorkFocusView(assignedApps: model.status?.assignedWorkApps ?? [],
-                                  assignmentRevision: model.status?.workAppRevision) {
+                                  assignmentRevision: model.status?.workAppRevision,
+                                  demoDeviceID: model.status?.workFocusDemoAvailable == true ? model.status?.deviceID : nil,
+                                  demoUpdate: model.workFocusDemoUpdate) {
                         Task { await model.refresh(showError: false, showProgress: false) }
                     }
                         .frame(maxWidth: 540)
