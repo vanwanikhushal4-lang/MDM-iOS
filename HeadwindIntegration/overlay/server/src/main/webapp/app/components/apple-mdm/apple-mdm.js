@@ -65,7 +65,6 @@
             return angular.extend({ value: value, label: label, fields: [] }, options);
         }
         var bundle = text('bundleID', 'App bundle ID');
-        var confirm = text('confirm', 'Type the device ID to confirm');
         var updateModes = [
             { value: 'StoreSettings', label: 'Follow App Store settings' },
             { value: 'AlwaysOn', label: 'Always allow' },
@@ -115,11 +114,14 @@
             action('removeDeclarativeApp', 'Withdraw and uninstall required app', { declarativeApp: true, danger: true, fields: [
                 bundle, text('confirm', 'Type the app bundle ID to confirm')
             ] }),
-            action('installAgent', 'Install or reconnect Velox agent', { fields: [
-                { name: 'storeID', label: 'App Store ID', type: 'number', optional: true },
-                text('manifestURL', 'Enterprise manifest URL', true),
-                flag('deviceLicensed', 'Use assigned Apps and Books license'), confirm
-            ] }),
+            action('installAgent', 'Install or reconnect Velox agent', {
+                deviceConfirmation: 'If Velox is already connected, this replaces its current session.',
+                fields: [
+                    { name: 'storeID', label: 'App Store ID', type: 'number', optional: true },
+                    text('manifestURL', 'Enterprise manifest URL', true),
+                    flag('deviceLicensed', 'Use assigned Apps and Books license')
+                ]
+            }),
             action('removeApp', 'Remove managed app', { fields: [bundle] }),
             action('configureApp', 'Send managed app configuration', { fields: [
                 bundle, { name: 'configuration', label: 'Configuration JSON', type: 'json' }
@@ -153,10 +155,18 @@
                 { name: 'profile', label: 'XML from the .mobileconfig file', type: 'textarea' }
             ] }),
             action('removeProfile', 'Remove a configuration profile', { fields: [text('identifier', 'Profile identifier')] }),
-            action('clearPasscode', 'Clear passcode', { danger: true, fields: [confirm] }),
-            action('unenroll', 'Remove enrollment and managed data', { danger: true, fields: [confirm] }),
-            action('erase', 'Erase device', { danger: true, fields: [confirm] }),
-            action('revoke', 'Revoke server access', { danger: true, fields: [confirm] })
+            action('clearPasscode', 'Clear passcode', {
+                danger: true, deviceConfirmation: 'Removes the device passcode.'
+            }),
+            action('unenroll', 'Remove enrollment and managed data', {
+                danger: true, deviceConfirmation: 'Removes Velox management and may remove managed apps, data, and settings.'
+            }),
+            action('erase', 'Erase device', {
+                danger: true, deviceConfirmation: 'Permanently erases all data and settings on this device.'
+            }),
+            action('revoke', 'Revoke server access', {
+                danger: true, deviceConfirmation: 'Ends this device’s connection to Velox on the server.'
+            })
         ];
         var userActions = ['inventory', 'security', 'apps', 'profiles', 'certificates', 'installApp', 'installAgent', 'removeApp',
             'setDeclarativeApp', 'removeDeclarativeApp',
@@ -288,6 +298,7 @@
                     };
                     vm.form = {};
                     vm.action = null;
+                    vm.actionReceipt = null;
                     vm.commandGroup = vm.availableCommandGroups()[0];
                     vm.activityFilter = 'all';
                     vm.reauth = null;
@@ -443,8 +454,13 @@
             return {
                 licensing: 'Waiting for Apple license', queued: 'Queued', sent: 'Waiting for device',
                 deferred: 'Device asked to retry', acknowledged: 'Device acknowledged', error: 'Failed',
-                cancelled: 'Cancelled', removed: 'Removed'
+                canceled: 'Cancelled', removed: 'Removed'
             }[state] || state;
+        };
+        vm.actionReceiptState = function () {
+            if (!vm.actionReceipt) return null;
+            var command = (vm.device.commands || []).find(function (entry) { return entry.id === vm.actionReceipt.id; });
+            return command ? command.state : 'queued';
         };
         vm.pendingCommands = function () {
             return (vm.device.commands || []).filter(function (command) {
@@ -756,6 +772,8 @@
         };
         function pendingFleetDevice() {
             if (closed || !vm.device) return;
+            if (vm.tab === 'commands' && vm.device.enrollment !== 'retired' &&
+                pendingCommandStates.indexOf(vm.actionReceiptState()) !== -1) return vm.device.deviceID;
             if (vm.device.appIconsLoading && ['apps', 'work-apps', 'activity', 'assignments'].includes(vm.tab)) {
                 return vm.device.deviceID;
             }
@@ -1015,6 +1033,7 @@
         vm.command = function () {
             if (!vm.action || !vm.available(vm.action)) return;
             var selected = vm.action;
+            var id = vm.device.deviceID;
             var payload = angular.copy(selected.payload || { action: selected.value });
             try {
                 vm.visibleFields().forEach(function (field) {
@@ -1032,12 +1051,13 @@
                 vm.error = 'Check the formatting of the command’s JSON fields.';
                 return;
             }
-            if (vm.isWorkEnrollment() && (vm.action.value === 'installApp' || vm.action.value === 'installAgent')) {
+            if (vm.isWorkEnrollment() && (selected.value === 'installApp' || selected.value === 'installAgent')) {
                 payload.userLicensed = true;
             }
+            if (selected.deviceConfirmation) payload.confirm = id;
             run(function () {
+                vm.actionReceipt = null;
                 if (vm.isSimulator()) {
-                    var id = vm.device.deviceID;
                     var result = (selected.value === 'blockMaps' || selected.value === 'allowMaps') ?
                         simulatorMapsPolicy(id, selected.value === 'blockMaps') : sendToSimulator(id, payload);
                     return result.then(function (command) {
@@ -1052,15 +1072,19 @@
                         return show(id, false);
                     });
                 }
-                var route = vm.action.value === 'revoke' ? '/revoke' :
-                    vm.action.value === 'installAgent' ? '/install-agent' : '/commands';
-                return api('POST', devicePath() + route, payload).then(function () {
-                    vm.notice = route === '/revoke' ? 'Server access revoked.' : selected.appLicensing ?
-                        'License request queued. Installation starts after Apple confirms the assignment.' :
-                        '“' + selected.label + '” queued. Check Activity for the device reply.';
+                var route = selected.value === 'revoke' ? '/revoke' :
+                    selected.value === 'installAgent' ? '/install-agent' : '/commands';
+                return api('POST', 'devices/' + id + route, payload).then(function (receipt) {
+                    if (selected.deviceConfirmation && receipt.commandID) {
+                        vm.actionReceipt = { id: receipt.commandID, label: selected.label };
+                    } else {
+                        vm.notice = route === '/revoke' ? 'Server access revoked.' : selected.appLicensing ?
+                            'License request queued. Installation starts after Apple confirms the assignment.' :
+                            '“' + selected.label + '” queued. Check Activity for the device reply.';
+                    }
                     vm.form = {};
                     vm.action = null;
-                    return vm.device && refresh().then(function () { return show(vm.device.deviceID, false); });
+                    return refresh().then(function () { return show(id, false); });
                 });
             });
         };

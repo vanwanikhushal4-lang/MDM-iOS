@@ -388,6 +388,15 @@
 .apple-action-form p { color: var(--apple-muted); }
 .apple-action-form .apple-field { margin-top: 12px; }
 .apple-action-form > .btn { margin-top: 16px; }
+.apple-action-target, .apple-action-receipt {
+    margin-top: 12px;
+    padding: 12px;
+    border-radius: 8px;
+    background: var(--apple-subtle);
+}
+.apple-action-target p { margin: 4px 0 0; }
+.apple-action-receipt { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; justify-content: space-between; }
+.apple-action-receipt p { display: grid; gap: 4px; margin: 0; }
 .apple-activity-table { margin: 12px 0 0; }
 .apple-activity-table th { color: var(--apple-muted); }
 .apple-activity-table td { min-width: 112px; }
@@ -415,6 +424,9 @@
     .apple-tabs .active::after { transform-origin: left; animation: apple-tab-mark 280ms cubic-bezier(.2,.8,.25,1) both; }
     .apple-secondary-tabs, .apple-app-extra, .apple-action-form, .apple-overview-status h3 > span {
         animation: apple-fleet-appear 260ms cubic-bezier(.2,.8,.25,1) both;
+    }
+    .apple-action-receipt, .apple-action-receipt [ng-switch-default] {
+        animation: apple-fleet-appear 240ms cubic-bezier(.2,.8,.25,1) both;
     }
     .apple-device-group[open] .apple-device-list { animation: apple-inventory-appear 240ms cubic-bezier(.2,.8,.25,1) both; }
     .apple-overview-links button, .apple-action-choices button {

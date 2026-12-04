@@ -400,6 +400,16 @@
                     <h3>Actions</h3>
                     <p class="apple-muted">Choose what to send to {{ apple.device.label }}</p>
                 </div>
+                <div class="apple-action-receipt" ng-if="apple.actionReceipt">
+                    <p role="status" aria-atomic="true">
+                        <strong>{{ apple.actionReceipt.label }}</strong>
+                        <span class="apple-command-state" ng-class="'apple-command-' + apple.actionReceiptState()"
+                              ng-switch="apple.actionReceiptState()">
+                            <span ng-switch-default>{{ apple.commandState(apple.actionReceiptState()) }}</span>
+                        </span>
+                    </p>
+                    <button class="btn btn-default btn-sm" type="button" ng-click="apple.selectTab('activity')">View Activity</button>
+                </div>
                 <p class="apple-simulator-note" ng-if="apple.isSimulator()">
                     This Simulator uses the local demo adapter. Passcode policies require a physical, enrolled iPhone or iPad.
                 </p>
@@ -443,6 +453,10 @@
                     <div class="apple-heading">
                         <h4>{{ apple.action.label }}</h4>
                         <button class="btn btn-default btn-sm" type="button" ng-click="apple.action = null" ng-disabled="apple.busy">Change action</button>
+                    </div>
+                    <div class="apple-action-target" ng-if="apple.action.deviceConfirmation">
+                        <strong>{{ apple.device.label }}</strong>
+                        <p>{{ apple.action.deviceConfirmation }}</p>
                     </div>
                     <p class="apple-command-hint" ng-if="apple.action.value === 'homeScreenLayout'">
                         The layout uses the apps published under Assignments. Use
