@@ -550,18 +550,52 @@
                         iOS uninstalls the app when it receives the updated assignment.
                     </p>
                     <div class="apple-field" ng-repeat="field in apple.visibleFields() track by field.name">
-                        <label for="apple-command-{{ field.name }}">{{ field.label }}</label>
+                        <div ng-if="field.type === 'appStore'" class="apple-store-picker">
+                            <div class="apple-store-selection" ng-if="apple.storeSearch.selected">
+                                <span apple-app-icon="apple.storeSearch.selected" apple-icon-url="apple.storeSearch.selected.icon"></span>
+                                <div class="apple-store-identity">
+                                    <strong>{{ apple.storeSearch.selected.name }}</strong>
+                                    <small>{{ apple.storeSearch.selected.publisher }}</small>
+                                </div>
+                                <button type="button" class="btn btn-default btn-sm" id="apple-change-store-app"
+                                        ng-click="apple.changeStoreApp()" ng-disabled="apple.busy">Change app</button>
+                            </div>
+                            <div ng-if="!apple.storeSearch.selected">
+                                <label for="apple-store-search">Search the App Store</label>
+                                <div class="apple-inline">
+                                    <input id="apple-store-search" type="search" class="form-control"
+                                           placeholder="Search by app name" maxlength="100" ng-model="apple.storeSearch.query"
+                                           ng-disabled="apple.storeSearch.busy" ng-change="apple.storeSearch.apps = null; apple.storeSearch.error = null"
+                                           ng-keydown="$event.key === 'Enter' && apple.searchAppStore($event)">
+                                    <button class="btn btn-default" type="button" ng-click="apple.searchAppStore()"
+                                            ng-disabled="apple.storeSearch.busy || !apple.storeSearch.query">{{ apple.storeSearch.busy ? 'Searching…' : 'Search' }}</button>
+                                </div>
+                                <p ng-if="apple.storeSearch.error" class="apple-store-feedback" role="alert">{{ apple.storeSearch.error }}</p>
+                                <p ng-if="apple.storeSearch.apps && !apple.storeSearch.apps.length" class="apple-store-feedback" role="status">No apps found.</p>
+                                <ul class="apple-store-results" ng-if="apple.storeSearch.apps.length" aria-label="App Store results">
+                                    <li ng-repeat="app in apple.storeSearch.apps track by app.storeID">
+                                        <button type="button" class="apple-store-choice" ng-click="apple.chooseStoreApp(app)">
+                                            <span apple-app-icon="app" apple-icon-url="app.icon"></span>
+                                            <span class="apple-store-identity"><strong>{{ app.name }}</strong><small>{{ app.publisher }}</small></span>
+                                            <span class="glyphicon glyphicon-chevron-right" aria-hidden="true"></span>
+                                        </button>
+                                    </li>
+                                </ul>
+                            </div>
+                        </div>
+                        <label ng-if="field.type !== 'appStore' || !apple.storeSearch.selected"
+                               for="apple-command-{{ field.name }}">{{ field.label }}</label>
                         <textarea ng-if="field.type === 'json' || field.type === 'textarea' || field.type === 'lines'" id="apple-command-{{ field.name }}"
                                   class="form-control" rows="4" ng-model="apple.form[field.name]" ng-required="!field.optional"></textarea>
                         <select ng-if="field.type === 'choice'" id="apple-command-{{ field.name }}" class="form-control"
                                 ng-model="apple.form[field.name]" ng-options="item.value as item.label for item in field.choices">
                             <option value="">Use default</option>
                         </select>
-                        <input ng-if="field.type === 'appStore'" type="text" id="apple-command-{{ field.name }}" class="form-control"
+                        <input ng-if="field.type === 'appStore' && !apple.storeSearch.selected" type="text" id="apple-command-{{ field.name }}" class="form-control"
                                ng-model="apple.form[field.name]" ng-required="!field.optional || apple.isWorkEnrollment()"
                                placeholder="Paste an App Store link" aria-describedby="apple-app-store-help"
                                spellcheck="false" autocapitalize="off" autocomplete="off">
-                        <small ng-if="field.type === 'appStore'" id="apple-app-store-help" class="apple-muted">
+                        <small ng-if="field.type === 'appStore' && !apple.storeSearch.selected" id="apple-app-store-help" class="apple-muted">
                             Open the app in the App Store and use Share → Copy Link.
                         </small>
                         <input ng-if="field.type === 'number'" type="number" id="apple-command-{{ field.name }}" class="form-control"

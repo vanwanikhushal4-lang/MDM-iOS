@@ -8,7 +8,7 @@ import { automatedEnrollment } from './automated-enrollment.mjs';
 import { userEnrollment } from './user-enrollment.mjs';
 import { appLicenses } from './app-licenses.mjs';
 import { fleetPolicies } from './fleet-policies.mjs';
-import { appArtwork } from './app-artwork.mjs';
+import { appArtwork, appStoreSearch } from './app-artwork.mjs';
 import { declarativeApps, supportsDeclarativeApps } from './declarative-apps.mjs';
 
 const statusValues = new Set(['Idle', 'Acknowledged', 'Error', 'CommandFormatError', 'NotNow']);
@@ -147,6 +147,7 @@ export function createService(config) {
   const byod = agentOnly ? null : userEnrollment(config, store);
   const licenses = agentOnly ? null : appLicenses(config.appsBooks, store);
   const iconsFor = appArtwork(config.appArtworkFetch, config.appStoreCountry);
+  const searchStore = appStoreSearch(config.appArtworkFetch, config.appStoreCountry);
   const managedApps = declarativeApps(store);
   const userForDevice = db.prepare('SELECT * FROM user_enrollments WHERE device = ?');
   const workAccessForDevice = db.prepare(`SELECT w.enabled, w.command AS commandID, c.state
@@ -897,6 +898,14 @@ export function createService(config) {
 
   async function handleAdmin(req, res, path) {
     requireValue(isAdmin(req), 'Admin authorization required.', 401);
+    if (!agentOnly && req.method === 'POST' && path === '/api/admin/app-store/search') {
+      const { term } = await readJSON(req);
+      const query = string(term, 'app name', 100);
+      const apps = await searchStore(query).catch(() => {
+        throw new RequestError(503, 'App Store search is unavailable. Try again or paste the app link.');
+      });
+      return send(res, 200, { apps });
+    }
     const fleetRoute = path.match(/^\/api\/admin\/policies(?:\/([0-9a-f-]{36})(\/retry|\/remove)?)?$/);
     if (!agentOnly && fleetRoute) {
       const [, id, action] = fleetRoute;

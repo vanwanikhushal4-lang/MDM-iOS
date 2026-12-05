@@ -72,3 +72,43 @@ export function appArtwork(lookup = fetch, country = 'us') {
     return { appIcons: icons, appIconsLoading, appStoreDetails };
   };
 }
+
+export function appStoreSearch(transport = fetch, country = 'us') {
+  const searches = new Map();
+
+  async function fetchApps(term) {
+    const url = new URL('https://itunes.apple.com/search');
+    url.search = new URLSearchParams({ term, country, media: 'software', entity: 'software', limit: '12' });
+    const response = await transport(url, { signal: AbortSignal.timeout(5000), redirect: 'error' });
+    if (!response.ok) throw new Error('App Store search failed');
+    const { results } = await response.json();
+    if (!Array.isArray(results)) throw new Error('Invalid App Store search results');
+    const apps = new Map();
+    for (const app of results.slice(0, 12)) {
+      if (app?.kind !== 'software' || !Number.isSafeInteger(app.trackId) || app.trackId < 1 ||
+          typeof app.trackName !== 'string' || !app.trackName.trim() ||
+          typeof app.artistName !== 'string' || !app.artistName.trim() || apps.has(app.trackId)) continue;
+      apps.set(app.trackId, {
+        storeID: app.trackId,
+        name: app.trackName.slice(0, 200),
+        publisher: app.artistName.slice(0, 200),
+        icon: artworkURL(app.artworkUrl100),
+      });
+    }
+    return [...apps.values()];
+  }
+
+  return function search(term) {
+    const key = term.toLowerCase();
+    const time = Date.now();
+    const existing = searches.get(key);
+    if (existing && existing.until > time) return existing.result;
+    if (searches.size >= 64) searches.delete(searches.keys().next().value);
+    const result = fetchApps(term);
+    searches.set(key, { result, until: time + 2 * 60_000 });
+    result.catch(() => {
+      if (searches.get(key)?.result === result) searches.delete(key);
+    });
+    return result;
+  };
+}

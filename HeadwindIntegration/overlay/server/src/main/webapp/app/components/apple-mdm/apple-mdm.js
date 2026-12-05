@@ -510,7 +510,8 @@
             if (!vm.isWorkEnrollment()) {
                 return vm.action.fields.filter(function (field) {
                     return (!field.supervised || vm.device.supervised === true) &&
-                        (!field.legacyAppAccess || !vm.supportsAppSettings());
+                        (!field.legacyAppAccess || !vm.supportsAppSettings()) &&
+                        (field.name !== 'manifestURL' || !vm.storeSearch.selected);
                 });
             }
             if (vm.action.value === 'restrictions') {
@@ -518,7 +519,42 @@
             }
             return vm.action.fields.filter(function (field) { return field.name !== 'manifestURL' && field.name !== 'deviceLicensed'; });
         };
-        vm.changeAction = function () { vm.form = {}; };
+        vm.changeAction = function () {
+            vm.form = {};
+            vm.storeSearch = {};
+        };
+        vm.searchAppStore = function (event) {
+            if (event) event.preventDefault();
+            var search = vm.storeSearch;
+            var term = (search.query || '').trim();
+            if (!term || search.busy) return;
+            search.busy = true;
+            search.error = null;
+            search.apps = null;
+            return api('POST', 'app-store/search', { term: term }).then(function (result) {
+                search.apps = result.apps;
+            }).catch(function (response) {
+                search.error = response.data && response.data.error || 'Couldn’t reach the App Store. Try again or paste the app link.';
+            }).finally(function () { search.busy = false; });
+        };
+        function focusStoreControl(id) {
+            $timeout(function () {
+                var element = $document[0].getElementById(id);
+                if (!closed && element) element.focus();
+            });
+        }
+        vm.chooseStoreApp = function (app) {
+            vm.storeSearch.selected = app;
+            vm.form.storeID = app.storeID;
+            delete vm.form.manifestURL;
+            vm.error = null;
+            focusStoreControl('apple-change-store-app');
+        };
+        vm.changeStoreApp = function () {
+            vm.storeSearch.selected = null;
+            vm.form.storeID = null;
+            focusStoreControl('apple-store-search');
+        };
         function waitForCommand(deviceID, commandID, deadline, recipient) {
             if (closed) return;
             return api('GET', 'devices/' + deviceID).then(function (device) {
