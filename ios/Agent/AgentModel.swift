@@ -16,6 +16,9 @@ final class AgentModel {
     private(set) var workFocusDemoUpdate = 0
     private(set) var workFocusPermissionLossCount = 0
 #endif
+#if VELOX_WORK_FOCUS_NOTICE
+    private(set) var workFocusPermissionRecoveryCount = 0
+#endif
     private var managedSession = false
     private var updateSequence = 0
     private var acceptedUpdate = 0
@@ -113,12 +116,30 @@ final class AgentModel {
             WorkFocusSettings.focusAlerts = WorkFocusSettings.prepareNotifications(session: session,
                 alertsAllowed: notices.authorizationStatus == .authorized && notices.alertSetting == .enabled)
 #endif
-            let next = try await client.checkIn(session, report: DeviceReport.current())
+            var next = try await client.checkIn(session, report: DeviceReport.current())
             try Task.checkCancellation()
             guard self.session == session, sequence >= acceptedUpdate else { return }
             acceptedUpdate = sequence
             status = next
             error = nil
+#if VELOX_WORK_FOCUS_NOTICE
+            if next.workFocusDemoAvailable == true, WorkFocusSettings.lostConsolePermission, WorkFocusSettings.dataAccess,
+               let apps = try? await WorkFocusSettings.installedApps() {
+                try Task.checkCancellation()
+                guard self.session == session, sequence >= acceptedUpdate else { return }
+                if WorkFocusSettings.lostConsolePermission,
+                   WorkFocusSettings.enableConsoleApps(session: session, deviceID: next.deviceID, apps: apps) {
+                    WorkFocusSettings.focusAlerts = WorkFocusSettings.prepareNotifications(session: session,
+                        alertsAllowed: notices.authorizationStatus == .authorized && notices.alertSetting == .enabled)
+                    workFocusPermissionRecoveryCount += 1
+                    workFocusDemoUpdate += 1
+                    next = try await client.checkIn(session, report: DeviceReport.current())
+                    try Task.checkCancellation()
+                    guard self.session == session, sequence >= acceptedUpdate else { return }
+                    status = next
+                }
+            }
+#endif
 #if VELOX_WORK_FOCUS
             if next.workFocusDemoAvailable != true {
                 if WorkFocusSettings.hasConsoleConsent {

@@ -46,9 +46,10 @@ enum WorkFocusSettings {
     }
 
     static var hasConsoleConsent: Bool { UserDefaults.standard.string(forKey: demoConsentKey) != nil }
+    static var lostConsolePermission: Bool { UserDefaults.standard.bool(forKey: permissionLostKey) }
 
     static var permissionMissing: Bool {
-        if !approved || UserDefaults.standard.bool(forKey: permissionLostKey) { return true }
+        if !approved || lostConsolePermission { return true }
 #if VELOX_WORK_FOCUS_NOTICE
         if hasConsoleConsent, !dataAccess, FocusNotificationVault.read()?.installedApps != nil { return true }
 #endif
@@ -100,6 +101,7 @@ enum WorkFocusSettings {
 
     static func enableConsoleApps(session: Session, deviceID: String, apps: [String: ApplicationToken]) -> Bool {
         guard dataAccess, !apps.isEmpty else { return false }
+        if let snapshot = consoleAppSnapshot, snapshot.session == session, snapshot.deviceID == deviceID { return true }
         let consent = UUID().uuidString.lowercased()
         guard FocusNotificationVault.save(.init(session: session, consent: consent, deviceID: deviceID,
             revision: nil, selection: FamilyActivitySelection(includeEntireCategory: false), installedApps: apps)) else { return false }

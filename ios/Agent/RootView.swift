@@ -11,7 +11,7 @@ struct RootView: View {
 
     private var managementSetupKey: String? {
         guard scene == .active, let deviceID = model.managementSetupDeviceID else { return nil }
-        return "\(deviceID):\(model.workFocusPermissionLossCount)"
+        return "\(deviceID):\(model.workFocusPermissionLossCount):\(model.workFocusPermissionRecoveryCount)"
     }
 #endif
 
@@ -36,8 +36,8 @@ struct RootView: View {
             guard let key = managementSetupKey, let deviceID = model.managementSetupDeviceID,
                   offeredManagementSetupFor != key else { return }
             let offer = await ManagementPermissionOffer.pending(for: deviceID)
-            guard !Task.isCancelled, managementSetupKey == key, let offer else { return }
-            offeredManagementSetupFor = key
+            guard !Task.isCancelled, managementSetupKey == key else { return }
+            if offer != nil { offeredManagementSetupFor = key }
             managementOffer = offer
         }
         .onChange(of: model.managementSetupDeviceID) { _, deviceID in
