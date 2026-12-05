@@ -367,7 +367,18 @@ export function openStore(path, key) {
           const restrictions = !userEnrollment && current.action === 'effectiveRestrictions' && data.Status === 'Acknowledged'
             ? data.GlobalRestrictions : undefined;
           const appOperation = current.action.match(/^(manageApp|updateApp):(.+)$/);
-          const app = appOperation ? { bundleID: appOperation[2], operation: appOperation[1],
+          const installing = current.action === 'installApp' || current.action.startsWith('catalog:') ||
+            current.action.startsWith('licensedInstall:');
+          const install = installing && data.Status === 'Acknowledged' && !data.RejectionReason &&
+            !['Failed', 'UserRejected', 'UserInstalledApp', 'PromptingForManagement', 'ManagementRejected'].includes(data.State)
+            ? readPlist(unseal(current.body)).Command : null;
+          const reportedBundle = typeof data.Identifier === 'string' &&
+            /^[a-zA-Z0-9-]+(?:\.[a-zA-Z0-9-]+)+$/.test(data.Identifier) && data.Identifier.length < 200
+            ? data.Identifier : undefined;
+          const app = appOperation || install ? {
+            bundleID: appOperation?.[2] ?? reportedBundle,
+            operation: appOperation?.[1] ?? 'install',
+            storeID: install?.iTunesStoreID,
             state: typeof data.State === 'string' ? data.State : undefined,
             rejection: typeof data.RejectionReason === 'string' ? data.RejectionReason : undefined,
           } : undefined;
@@ -381,8 +392,7 @@ export function openStore(path, key) {
             db.prepare('UPDATE app_launch_profiles SET applied = requested WHERE device = ? AND command = ?')
               .run(device.id, data.CommandUUID);
           }
-          if (data.Status === 'Acknowledged' && (appOperation || current.action.startsWith('catalog:') || current.action.startsWith('licensedInstall:') ||
-              ['installApp', 'removeApp', 'installAgent'].includes(current.action))) {
+          if (data.Status === 'Acknowledged' && (appOperation || installing || ['removeApp', 'installAgent'].includes(current.action))) {
             queueAppStatus(device.id);
           }
           if (data.Status === 'Acknowledged' && ['homeScreenLayout', 'removeHomeScreenLayout'].includes(current.action)) {

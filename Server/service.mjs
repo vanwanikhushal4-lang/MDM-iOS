@@ -152,6 +152,9 @@ export function createService(config) {
   const workAccessForDevice = db.prepare(`SELECT w.enabled, w.command AS commandID, c.state
     FROM agent_work_access w JOIN commands c ON c.id = w.command WHERE w.device = ?`);
   const appAccessForDevice = db.prepare('SELECT policy, token, updated, observed FROM app_access WHERE device = ?');
+  const installReceipts = db.prepare(`SELECT response FROM commands WHERE device = ? AND state = 'acknowledged'
+    AND (action = 'installApp' OR action LIKE 'licensedInstall:%' OR action LIKE 'catalog:%')
+    AND json_extract(response, '$.app.operation') = 'install'`);
   const installedAppsForDevice = db.prepare('SELECT observed, apps FROM installed_app_inventory WHERE device = ?');
   const workAppsForDevice = db.prepare(`SELECT w.*, c.state AS commandState
     FROM work_app_policies w JOIN commands c ON c.id = w.command WHERE w.device = ? AND w.transport IN ('profile', 'declaration')`);
@@ -971,11 +974,37 @@ export function createService(config) {
       const installed = !user && installedAppsForDevice.get(id);
       const installedApps = json(installed?.apps);
       const deviceStatus = publicStatus(device, true);
+      const managed = Object.entries(json(device.apps, {}))
+        .filter(([, app]) => app.Status === 'Managed').map(([bundle]) => bundle);
+      const declarativeApps = managedApps.view(managedApps.rows(id));
+      const required = new Map(declarativeApps.filter(app => app.payload && app.configurationState === 'active' &&
+        app.status?.state === 'managed').map(app => [app.bundleID, app.status]));
+      const receipts = !agentOnly && device.phase === 'enrolled'
+        ? installReceipts.all(id).map(({ response }) => JSON.parse(response)) : [];
+      const confirmedBundles = new Set([...managed, ...required.keys()]);
+      for (const app of declarativeApps) {
+        if (app.status?.state === 'removed') confirmedBundles.delete(app.bundleID);
+      }
       const artworkIDs = !agentOnly && device.phase === 'enrolled' ? [
         ...(installedApps || []).filter(app => app.storeApp || app.deviceLicensed).map(app => app.bundleID),
         ...deviceStatus.catalog.filter(app => app.storeID).map(app => app.bundleID),
         ...(user ? [chromeBundle, outlookBundle] : []),
+        ...receipts.map(receipt => receipt.app.bundleID).filter(Boolean),
+        ...(receipts.some(({ app }) => !app.bundleID && app.storeID) ? confirmedBundles : []),
       ] : [];
+      const { appIcons, appIconsLoading, appStoreDetails } = iconsFor(artworkIDs);
+      const confirmedInstalls = new Set();
+      const byStoreID = new Map([...confirmedBundles].map(bundle => [appStoreDetails[bundle.toLowerCase()]?.storeID, bundle]));
+      for (const receipt of receipts) {
+        const bundle = receipt.app.bundleID ?? (receipt.app.storeID && byStoreID.get(receipt.app.storeID));
+        if (!bundle || bundle.toLowerCase() === veloxAppID || !confirmedBundles.has(bundle)) continue;
+        const observed = required.get(bundle)?.observed ?? managedAppsReportedAt;
+        if (observed && observed >= receipt.receivedAt) confirmedInstalls.add(bundle);
+      }
+      const installedWorkApps = [...confirmedInstalls].map(bundleID => ({
+        bundleID, name: appStoreDetails[bundleID.toLowerCase()]?.name ?? required.get(bundleID)?.name ??
+          installedApps?.find(app => app.bundleID === bundleID)?.name,
+      }));
       const certificates = db.prepare('SELECT observed, certificates FROM managed_certificate_inventory WHERE device = ?').get(id);
       const inventory = json(device.inventory, {});
       const simulator = isSimulator(device.udid, inventory);
@@ -991,7 +1020,7 @@ export function createService(config) {
       const simulatorRestrictions = simulatorCatalog && db.prepare(`SELECT response FROM commands WHERE device = ?
         AND action = 'effectiveRestrictions' AND state = 'acknowledged' ORDER BY rowid DESC LIMIT 1`).get(id);
       return send(res, 200, {
-        ...deviceStatus, ...iconsFor(artworkIDs), inventory: json(device.inventory), security: json(device.security), apps: json(device.apps),
+        ...deviceStatus, appIcons, appIconsLoading, installedWorkApps, inventory: json(device.inventory), security: json(device.security), apps: json(device.apps),
         managedAppsReportedAt,
         profiles: json(device.profiles), reported: json(device.reported), lastAgent: device.last_agent,
         lastMdmPush: lastMdmPush || null,
@@ -1010,7 +1039,7 @@ export function createService(config) {
         managedCertificates: certificates ? { observed: certificates.observed, items: json(certificates.certificates) } : null,
         appLicensing: !!licenses && !user && !simulator,
         declarativeAppsAvailable: !agentOnly && !simulator && supportsDeclarativeApps(inventory.OSVersion),
-        declarativeApps: managedApps.view(managedApps.rows(id)),
+        declarativeApps,
         ...(simulator ? { simulator: true } : {}),
         ...(simulatorCatalog ? {
           simulatorApps: simulatorCatalog,

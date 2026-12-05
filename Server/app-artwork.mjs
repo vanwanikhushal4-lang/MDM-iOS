@@ -19,9 +19,9 @@ export function appArtwork(lookup = fetch, country = 'us') {
   const pending = new Set();
   let loading = false;
 
-  function remember(id, url, lifetime) {
+  function remember(id, details, lifetime) {
     cache.delete(id);
-    cache.set(id, { url, until: Date.now() + lifetime });
+    cache.set(id, { details, until: Date.now() + lifetime });
     if (cache.size > 2000) cache.delete(cache.keys().next().value);
     pending.delete(id);
   }
@@ -36,14 +36,18 @@ export function appArtwork(lookup = fetch, country = 'us') {
         const response = await lookup(request, { signal: AbortSignal.timeout(2500), redirect: 'error' });
         if (!response.ok) throw new Error('App Store lookup failed');
         const { results } = await response.json();
-        const icons = new Map(results.filter(app => typeof app?.bundleId === 'string')
-          .map(app => [app.bundleId.toLowerCase(), artworkURL(app.artworkUrl100)]));
+        const detailsByID = new Map(results.filter(app => typeof app?.bundleId === 'string')
+          .map(app => [app.bundleId.toLowerCase(), {
+            url: artworkURL(app.artworkUrl100),
+            name: typeof app.trackName === 'string' ? app.trackName.slice(0, 200) : undefined,
+            storeID: Number.isSafeInteger(app.trackId) && app.trackId > 0 ? app.trackId : undefined,
+          }]));
         for (const id of batch) {
-          const url = icons.get(id) ?? null;
-          remember(id, url, url ? cacheLifetime : missingLifetime);
+          const details = detailsByID.get(id) ?? null;
+          remember(id, details, details ? cacheLifetime : missingLifetime);
         }
       } catch {
-        for (const id of pending) remember(id, cache.get(id)?.url ?? null, retryDelay);
+        for (const id of pending) remember(id, cache.get(id)?.details ?? null, retryDelay);
       }
     }
     loading = false;
@@ -51,6 +55,7 @@ export function appArtwork(lookup = fetch, country = 'us') {
 
   return function iconsFor(ids) {
     const icons = Object.create(null);
+    const appStoreDetails = Object.create(null);
     let appIconsLoading = false;
     const now = Date.now();
     for (const raw of ids) {
@@ -58,11 +63,12 @@ export function appArtwork(lookup = fetch, country = 'us') {
       const id = raw.toLowerCase();
       if (!bundleID.test(id)) continue;
       const entry = cache.get(id);
-      if (entry?.url) icons[id] = entry.url;
+      if (entry?.details?.url) icons[id] = entry.details.url;
+      if (entry?.details) appStoreDetails[id] = { name: entry.details.name, storeID: entry.details.storeID };
       if ((!entry || entry.until <= now) && pending.size < 400) pending.add(id);
       if (pending.has(id)) appIconsLoading = true;
     }
     if (!loading && pending.size) void load();
-    return { appIcons: icons, appIconsLoading };
+    return { appIcons: icons, appIconsLoading, appStoreDetails };
   };
 }

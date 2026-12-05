@@ -9,7 +9,14 @@ import { lab, openssl } from './lab.mjs';
 
 test('Safari enrollment issues one signed profile and enrolls without an agent', async t => {
   const dir = mkdtempSync(join(tmpdir(), 'velox-safari-enrollment-'));
-  const { config, api, server, store, pump, wakes } = await lab(dir, 0, { includeServerTrustCA: true });
+  const directBundle = 'com.example.calendar';
+  const lookupBundle = 'com.example.reader';
+  const { config, api, server, store, pump, wakes } = await lab(dir, 0, { includeServerTrustCA: true,
+    appArtworkFetch: async () => ({ ok: true, json: async () => ({ results: [
+      { bundleId: directBundle, trackId: 2468, trackName: 'Console Notes' },
+      { bundleId: lookupBundle, trackId: 1357, trackName: 'Console Reader' },
+    ] }) }),
+  });
   t.after(async () => {
     await new Promise(resolve => server.close(resolve));
     store.db.close();
@@ -130,6 +137,32 @@ test('Safari enrollment issues one signed profile and enrolls without an agent',
   assert.equal(item.CommandUUID, workUpdate.data.commandID);
   assert.deepEqual(item.Command, { RequestType: 'InstallApplication', Identifier: bundleID, InstallAsManaged: true, ManagementFlags: 4 });
   assert.equal((await command(adopt)).status, 409);
+  item = (await ack(item, { Identifier: bundleID, State: 'Managed' })).data;
+  const adopted = { [bundleID]: { Status: 'Managed', ManagementFlags: 4 } };
+  await ack(item, { ManagedApplicationList: adopted });
+  const readWorkApps = async () => (await api('GET', pathForDevice, null, admin)).data.installedWorkApps;
+  assert.deepEqual(await readWorkApps(), []);
+
+  const install = await command({ action: 'installApp', storeID: 2468 });
+  item = (await idle()).data;
+  assert.equal(item.CommandUUID, install.data.commandID);
+  item = (await ack(item, { Identifier: directBundle, State: 'Prompting' })).data;
+  await ack(item, { ManagedApplicationList: { ...adopted, [directBundle]: { Status: 'Prompting' } } });
+  assert.deepEqual(await readWorkApps(), []);
+
+  const lookupInstall = await command({ action: 'installApp', storeID: 1357 });
+  item = (await idle()).data;
+  assert.equal(item.CommandUUID, lookupInstall.data.commandID);
+  item = (await ack(item, { State: 'Installing' })).data;
+  const confirmed = { ...adopted, [directBundle]: { Status: 'Managed' }, [lookupBundle]: { Status: 'Managed' } };
+  await ack(item, { ManagedApplicationList: confirmed });
+  // The first read starts the App Store lookup for the receipt without a bundle ID.
+  await readWorkApps();
+  assert.deepEqual((await readWorkApps()).map(app => app.bundleID).sort(), [directBundle, lookupBundle]);
+
+  await command({ action: 'apps' });
+  await ack((await idle()).data, { ManagedApplicationList: { ...confirmed, [directBundle]: { Status: 'ManagedButUninstalled' } } });
+  assert.deepEqual((await readWorkApps()).map(app => app.bundleID), [lookupBundle]);
 });
 
 test('declarative app assignments synchronize revisions, app reports, and withdrawal', async t => {

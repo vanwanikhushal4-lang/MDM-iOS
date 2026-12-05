@@ -110,7 +110,6 @@
     border: 1px solid var(--apple-edge);
     border-radius: 10px;
 }
-.apple-work-focus-title { font-size: 12px; }
 .apple-work-focus-state { font-weight: 600; }
 .apple-work-focus p { margin: 5px 0 0; }
 .apple-focus-demo .apple-app-buttons { margin-top: 10px; }
@@ -150,7 +149,6 @@
 .apple-apps .apple-heading { align-items: center; flex-wrap: wrap; }
 .apple-apps .apple-heading h3 { margin: 0 0 3px; }
 .apple-apps .apple-heading p { margin: 0; opacity: .8; }
-.apple-app-progress { margin: 12px 0 0; }
 .apple-app-list { display: grid; gap: 7px; margin-top: 13px; }
 .apple-app-card {
     display: flex;
@@ -369,28 +367,6 @@
 .apple-diagnostics pre { max-height: 22rem; overflow: auto; }
 .apple-section-heading h3 { margin: 0 0 4px; }
 .apple-section-heading p { margin: 0; }
-.apple-app-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.apple-app-toolbar input { flex: 1 1 170px; width: auto; min-width: 0; min-height: 38px; }
-.apple-app-bulk {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    flex-wrap: wrap;
-    gap: 8px 12px;
-    margin-top: 12px;
-    padding: 10px 12px;
-    border: 1px solid var(--apple-edge);
-    border-radius: 8px;
-    background: var(--apple-subtle);
-    font-variant-numeric: tabular-nums;
-}
-.apple-app-bulk p { margin: 4px 0 0; color: var(--apple-muted); }
-.apple-app-bulk-progress { flex: 1 0 100%; height: 3px; background: var(--apple-edge); border-radius: 3px; overflow: hidden; }
-.apple-app-bulk-progress span { display: block; height: 100%; background: var(--apple-accent); transform-origin: left center; }
-.apple-app-picker { flex: 0 0 auto; width: 18px; height: 18px; margin: 0; accent-color: var(--apple-accent); }
-.apple-app-bulk-errors { flex: 1 0 100%; color: var(--apple-negative); }
-.apple-app-bulk-errors ul { display: grid; gap: 8px; margin: 8px 0 0; padding: 0; list-style: none; }
-.apple-app-bulk-errors li { display: flex; align-items: center; gap: 8px; }
 .apple-segments {
     display: inline-flex;
     flex-wrap: wrap;
@@ -403,11 +379,9 @@
 .apple-segments button { min-height: 32px; padding: 4px 8px; background: transparent; border: 0; border-radius: 4px; color: var(--apple-muted); }
 .apple-segments button:hover, .apple-segments button[aria-pressed="true"] { color: var(--apple-accent); }
 .apple-segments button[aria-pressed="true"] { background: var(--apple-selected); font-weight: 600; }
-.apple-app-count { margin: 12px 0 4px; font-size: 12px; }
 .apple-empty-state { padding: 16px; border-radius: 8px; background: var(--apple-subtle); color: var(--apple-muted); margin: 12px 0 0; }
 .apple-app-list.apple-inventory { border: 1px solid var(--apple-edge); border-radius: 12px; gap: 0; margin-top: 0; }
 .apple-inventory .apple-app-card { border: 0; border-radius: 0; min-height: 56px; padding: 8px 12px; }
-.apple-inventory .apple-app-selected { background-color: var(--apple-selected); }
 .apple-inventory .apple-app-card + .apple-app-card { border-top: 1px solid var(--apple-edge); }
 .apple-inventory .apple-app-title { flex-basis: 132px; }
 .apple-inventory .apple-app-title h4 { margin: 0; font-weight: 600; }
@@ -453,13 +427,10 @@
     .apple-device-glyph { flex-basis: 36px; height: 36px; font-size: 16px; }
     .apple-tabs { flex-wrap: wrap; overflow: visible; }
     .apple-tabs button { min-height: 40px; padding-inline: 8px; }
-    .apple-app-toolbar .apple-segments { flex: 1 1 100%; }
     .apple-app-extra { padding-inline-start: 0; }
 }
 
 @media (prefers-reduced-motion: no-preference) {
-    .apple-app-bulk, .apple-app-picker { animation: apple-fleet-appear 260ms cubic-bezier(.2,.8,.25,1) both; }
-    .apple-app-bulk-progress span { transition: transform 320ms cubic-bezier(.2,.8,.25,1); }
     .apple-inventory .apple-app-card { transition: background-color 180ms ease; }
     .apple-tabs button, .apple-segments button, .apple-overview-links button, .apple-action-choices button, .apple-device {
         transition: background-color 180ms ease, border-color 180ms ease, color 180ms ease, transform 160ms ease;
@@ -517,3 +488,10 @@
     .apple-policy-starters button:active { transform: scale(.985); }
 }
 .apple-policy-cleanup { margin: 14px 0; }
+
+.apple-installed-work-apps .apple-heading { flex-wrap: wrap; }
+@media (prefers-reduced-motion: no-preference) {
+    .apple-installed-work-apps .apple-app-list { animation: apple-appear 280ms cubic-bezier(.16,1,.3,1) both; }
+    .apple-installed-work-apps .apple-app-expand { transition: background-color 160ms ease, transform 160ms ease; }
+    .apple-installed-work-apps .apple-app-expand:active { transform: scale(.98); }
+}

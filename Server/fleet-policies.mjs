@@ -127,7 +127,8 @@ export function fleetPolicies(store, config, { physicalAppAccess, isSimulator, w
       if (row) deliveries.push({ device: phone.id, kind, state: deliveryState(phone, row), clearing: row.desired === '[]' });
     }
     const catalog = [...apps.values()].sort((a,b) => a.name.localeCompare(b.name));
-    return { policies: rules, devices, deliveries, catalog, socialApps: social.map(a => a.id), ...iconsFor(catalog.map(a => a.id)) };
+    const { appIcons, appIconsLoading } = iconsFor(catalog.map(a => a.id));
+    return { policies: rules, devices, deliveries, catalog, socialApps: social.map(a => a.id), appIcons, appIconsLoading };
   }
   function save(id, input) {
     return store.atomic(() => {
