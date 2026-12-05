@@ -557,6 +557,13 @@
                                 ng-model="apple.form[field.name]" ng-options="item.value as item.label for item in field.choices">
                             <option value="">Use default</option>
                         </select>
+                        <input ng-if="field.type === 'appStore'" type="text" id="apple-command-{{ field.name }}" class="form-control"
+                               ng-model="apple.form[field.name]" ng-required="!field.optional || apple.isWorkEnrollment()"
+                               placeholder="Paste an App Store link" aria-describedby="apple-app-store-help"
+                               spellcheck="false" autocapitalize="off" autocomplete="off">
+                        <small ng-if="field.type === 'appStore'" id="apple-app-store-help" class="apple-muted">
+                            Open the app in the App Store and use Share → Copy Link.
+                        </small>
                         <input ng-if="field.type === 'number'" type="number" id="apple-command-{{ field.name }}" class="form-control"
                                ng-model="apple.form[field.name]" ng-required="!field.optional" min="1">
                         <input ng-if="!field.type" id="apple-command-{{ field.name }}" class="form-control"

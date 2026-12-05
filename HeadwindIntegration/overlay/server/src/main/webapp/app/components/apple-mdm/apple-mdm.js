@@ -94,12 +94,12 @@
             ] }),
             action('removeAppAccess', 'Remove app access policy (iOS 27+)', { supervised: true, appSettings: true }),
             action('installApp', 'Install or update managed app', { fields: [
-                { name: 'storeID', label: 'App Store ID', type: 'number', optional: true },
+                { name: 'storeID', label: 'App Store link or ID', type: 'appStore', optional: true },
                 text('manifestURL', 'Enterprise manifest URL', true),
                 flag('deviceLicensed', 'Use assigned Apps and Books license')
             ] }),
             action('installLicensedApp', 'Assign license and install app', { appLicensing: true, fields: [
-                { name: 'storeID', label: 'App Store ID', type: 'number' }
+                { name: 'storeID', label: 'App Store link or ID', type: 'appStore' }
             ] }),
             action('setDeclarativeApp', 'Require a managed app', { declarativeApp: true, fields: [
                 bundle, text('manifestURL', 'Enterprise manifest URL', true), flag('licenseAssigned', 'Apps and Books license assigned'),
@@ -114,7 +114,7 @@
             action('installAgent', 'Install or reconnect Velox agent', {
                 deviceConfirmation: 'If Velox is already connected, this replaces its current session.',
                 fields: [
-                    { name: 'storeID', label: 'App Store ID', type: 'number', optional: true },
+                    { name: 'storeID', label: 'App Store link or ID', type: 'appStore', optional: true },
                     text('manifestURL', 'Enterprise manifest URL', true),
                     flag('deviceLicensed', 'Use assigned Apps and Books license')
                 ]
@@ -1035,6 +1035,21 @@
                 });
             });
         };
+        function appStoreID(value) {
+            var digits = String(value).trim();
+            if (!/^\d+$/.test(digits)) {
+                var url;
+                try { url = new URL(digits); } catch (error) { return null; }
+                if (url.protocol !== 'https:' || !['apps.apple.com', 'itunes.apple.com'].includes(url.hostname) ||
+                    url.username || url.password || url.port) return null;
+                var match = url.pathname.match(/^\/(?:[a-z]{2}\/)?app\/(?:[^/]+\/)?id(\d+)\/?$/i);
+                if (!match) return null;
+                digits = match[1];
+            }
+            var id = Number(digits);
+            return Number.isSafeInteger(id) && id > 0 ? id : null;
+        }
+
         vm.command = function () {
             if (!vm.action || !vm.available(vm.action)) return;
             var selected = vm.action;
@@ -1055,6 +1070,13 @@
             } catch (error) {
                 vm.error = 'Check the formatting of the command’s JSON fields.';
                 return;
+            }
+            if (payload.storeID != null) {
+                payload.storeID = appStoreID(payload.storeID);
+                if (payload.storeID === null) {
+                    vm.error = 'Enter an App Store app link or a numeric App Store ID.';
+                    return;
+                }
             }
             if (vm.isWorkEnrollment() && (selected.value === 'installApp' || selected.value === 'installAgent')) {
                 payload.userLicensed = true;
