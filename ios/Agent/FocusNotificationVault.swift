@@ -11,6 +11,7 @@ struct FocusNotificationState: Codable {
     let revision: String?
     let selection: FamilyActivitySelection
     var installedApps: [String: ApplicationToken]? = nil
+    var fleetAppControlAllowed: Bool? = nil
 }
 
 enum FocusNotificationVault {

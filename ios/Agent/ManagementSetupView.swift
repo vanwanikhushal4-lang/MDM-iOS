@@ -10,7 +10,8 @@ struct ManagementPermissionOffer: Identifiable {
 
     @MainActor static func pending(for deviceID: String) async -> Self? {
         let notices = await UNUserNotificationCenter.current().notificationSettings()
-        let needsAppAccess = WorkFocusSettings.consoleAppSnapshot?.deviceID != deviceID
+        let snapshot = WorkFocusSettings.consoleAppSnapshot
+        let needsAppAccess = snapshot?.deviceID != deviceID || snapshot?.fleetAppControlAllowed != true
         guard needsAppAccess || notices.authorizationStatus == .notDetermined else { return nil }
         return .init(id: deviceID, needsAppAccess: needsAppAccess, alertsAllowed: notices.alertSetting == .enabled)
     }
@@ -29,13 +30,13 @@ struct ManagementSetupView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 SignalCard(emblem: .managed, title: "Set up work app access",
-                           description: "Allow Headwind to choose which apps stay available when Lockdown Mode is on.")
+                           description: "Allow your organization to block selected apps on this iPhone and choose which apps stay available during Lockdown Mode.")
                 Tile {
                     VStack(alignment: .leading, spacing: 14) {
-                        permission("Screen Time", detail: "Applies the work app list. The installed app matches stay on this device.",
+                        permission("Screen Time", detail: "Applies your organization’s app rules. Screen Time app selections stay on this iPhone.",
                                    icon: "hourglass", granted: !offer.needsAppAccess || finishedWithoutAlerts)
                         Divider()
-                        permission("Notifications", detail: "Receives changes while Velox is in the background.",
+                        permission("Notifications", detail: "Receives changes while MDM is in the background.",
                                    icon: "bell", granted: offer.alertsAllowed)
                     }
                 }
@@ -44,7 +45,7 @@ struct ManagementSetupView: View {
                         .transition(reduced ? .identity : .opacity.combined(with: .offset(y: 8)))
                 }
                 if finishedWithoutAlerts {
-                    Text("App access is ready. You can allow Velox notifications in Settings to receive Headwind changes while Velox is in the background.")
+                    Text("App access is ready. You can allow MDM notifications in Settings to receive Headwind changes while MDM is in the background.")
                         .font(.subheadline)
                         .foregroundStyle(Palette.secondary)
                         .transition(reduced ? .identity : .opacity.combined(with: .offset(y: 8)))
@@ -110,7 +111,7 @@ struct ManagementSetupView: View {
                 }
                 let apps = try await WorkFocusSettings.installedApps()
                 guard !Task.isCancelled, model.session == session, model.managementSetupDeviceID == offer.id else { return }
-                guard WorkFocusSettings.enableConsoleApps(session: session, deviceID: offer.id, apps: apps) else {
+                guard WorkFocusSettings.enableConsoleApps(session: session, deviceID: offer.id, apps: apps, allowFleetPolicies: true) else {
                     failure = "Couldn’t save Screen Time access. Try again."
                     return
                 }

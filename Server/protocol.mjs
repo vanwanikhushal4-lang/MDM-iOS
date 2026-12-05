@@ -312,6 +312,14 @@ export function appLaunchProfileCommand(profileKey, bundleID, blocked, organizat
     : { RequestType: 'RemoveProfile', Identifier: profileID };
 }
 
+export function fleetProfileCommand(kind, desired, organization) {
+  const id = 'com.velox.mdm.fleet.' + kind;
+  if (!desired.length) return { RequestType: 'RemoveProfile', Identifier: id };
+  const sharing = kind === 'workSharing';
+  return wrapProfile(id, sharing ? 'Work document sharing' : 'Blocked apps', organization, 'com.apple.applicationaccess',
+    sharing ? { allowOpenFromManagedToUnmanaged: false, requireManagedPasteboard: true } : { blockedAppBundleIDs: desired });
+}
+
 export function workAppsProfileCommand(apps, restricted, organization) {
   return restricted
     ? wrapProfile(workAppsProfileID, 'Velox Work Apps', organization, 'com.apple.applicationaccess',

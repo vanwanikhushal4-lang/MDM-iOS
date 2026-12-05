@@ -58,6 +58,15 @@ export function openStore(path, key) {
     CREATE TABLE IF NOT EXISTS work_app_assignments (
       device TEXT PRIMARY KEY REFERENCES devices(id), apps TEXT NOT NULL, revision TEXT
     );
+    CREATE TABLE IF NOT EXISTS fleet_policies (
+      id TEXT PRIMARY KEY, name TEXT NOT NULL, kind TEXT NOT NULL, scope TEXT NOT NULL, targets TEXT NOT NULL,
+      apps TEXT NOT NULL, enabled INTEGER NOT NULL, version TEXT NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS fleet_deliveries (
+      device TEXT NOT NULL REFERENCES devices(id), kind TEXT NOT NULL, transport TEXT NOT NULL, desired TEXT NOT NULL,
+      revision TEXT NOT NULL, consent TEXT, command TEXT REFERENCES commands(id), observed TEXT, updated TEXT NOT NULL,
+      wake_after INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(device, kind)
+    );
     CREATE TABLE IF NOT EXISTS work_focus_demo (
       device TEXT PRIMARY KEY REFERENCES devices(id), command TEXT NOT NULL, enabled INTEGER NOT NULL,
       consent TEXT NOT NULL, revision TEXT, state TEXT NOT NULL
@@ -284,6 +293,7 @@ export function openStore(path, key) {
     db.prepare('DELETE FROM work_app_policies WHERE device = ?').run(id);
     db.prepare('DELETE FROM work_app_assignments WHERE device = ?').run(id);
     db.prepare('DELETE FROM work_focus_demo WHERE device = ?').run(id);
+    db.prepare('DELETE FROM fleet_deliveries WHERE device = ?').run(id);
     db.prepare('DELETE FROM work_data_policies WHERE device = ?').run(id);
     db.prepare('DELETE FROM managed_app_configurations WHERE device = ?').run(id);
     db.prepare('DELETE FROM mdm_push_receipts WHERE device = ?').run(id);
@@ -301,6 +311,7 @@ export function openStore(path, key) {
         if (current.state === 'sent' || current.state === 'deferred') {
           const license = current.action.startsWith('licensedInstall:') ? JSON.parse(current.response)?.license : undefined;
           if (data.Status === 'NotNow') {
+            const newerFleet = current.action === 'fleetPolicy' && !db.prepare('SELECT 1 FROM fleet_deliveries WHERE command=?').get(data.CommandUUID);
             const newerWorkData = userEnrollment && current.action === 'restrictions' && db.prepare(`SELECT 1 FROM commands
               WHERE device = ? AND action = 'restrictions' AND rowid > (SELECT rowid FROM commands WHERE id = ?) LIMIT 1`)
               .get(device.id, data.CommandUUID);
@@ -308,7 +319,7 @@ export function openStore(path, key) {
             const newerAppConfiguration = configuredApp && db.prepare(`SELECT 1 FROM managed_app_configurations
               WHERE device = ? AND bundle = ? AND command != ?`).get(device.id, configuredApp, data.CommandUUID);
             db.prepare("UPDATE commands SET state = ?, retry_after = ?, response = ? WHERE id = ?")
-              .run(newerWorkData || newerAppConfiguration ? 'canceled' : 'deferred', Date.now() + 5 * 60_000,
+              .run(newerFleet || newerWorkData || newerAppConfiguration ? 'canceled' : 'deferred', Date.now() + 5 * 60_000,
                 JSON.stringify({ status: data.Status, receivedAt: now(), license }), data.CommandUUID);
             return null;
           }

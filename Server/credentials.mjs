@@ -56,14 +56,15 @@ export function sendWake(config, push) {
   }, { mdm: push.magic });
 }
 
-export function sendWorkFocusWake(credentials, token, bundleID, alerts = false) {
+export function sendWorkFocusWake(credentials, token, bundleID, alerts = false, fleetPolicy = false) {
   return sendAPNs('https://api.sandbox.push.apple.com', credentials, {
     ':path': '/3/device/' + token, 'apns-topic': bundleID,
     'apns-push-type': alerts ? 'alert' : 'background', 'apns-priority': alerts ? '10' : '5',
-    'apns-collapse-id': 'velox-work-focus',
+    'apns-collapse-id': fleetPolicy ? 'mdm-fleet-policy' : 'velox-work-focus',
     'apns-expiration': String(Math.floor(Date.now() / 1000) + 300),
   }, alerts ? {
-    aps: { 'mutable-content': 1, alert: { title: 'Lockdown Mode', body: 'A Lockdown Mode change was requested.' } },
+    aps: { 'mutable-content': 1, alert: fleetPolicy ? { title: 'App policy', body: 'MDM is checking your app policy.' } :
+      { title: 'Lockdown Mode', body: 'A Lockdown Mode change was requested.' } },
     velox: 'work-focus-notice',
   } : { aps: { 'content-available': 1 }, velox: 'work-focus' });
 }

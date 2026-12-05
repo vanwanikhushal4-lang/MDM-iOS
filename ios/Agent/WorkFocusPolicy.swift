@@ -16,6 +16,15 @@ struct WorkFocusReport: Encodable, Sendable {
     var notificationConfirmed: Bool? = nil
     var consoleApps: Bool? = nil
     var fromNotification: Bool? = nil
+    var fleetPolicies: Bool? = nil
+    var fleetRevision: String? = nil
+}
+
+struct FleetAppPolicy: Codable, Sendable {
+    let revision: String
+    let apps: [String]
+    let consent: String
+    let needsReceipt: Bool
 }
 
 struct WorkFocusCommand: Codable, Sendable {
@@ -36,7 +45,32 @@ enum WorkFocusSettings {
     static let store = ManagedSettingsStore(named: .init("velox-work-focus"))
     static var appPushToken: String?
 #if VELOX_WORK_FOCUS_NOTICE
+    private static let fleetStore = ManagedSettingsStore(named: .init("mdm-fleet-apps"))
     static var focusAlerts = false
+
+    static func applyFleetPolicy(_ policy: FleetAppPolicy, deviceID: String) async -> String? {
+        guard let snapshot = FocusNotificationVault.read(), snapshot.deviceID == deviceID,
+              snapshot.consent == policy.consent, snapshot.fleetAppControlAllowed == true, let cached = snapshot.installedApps,
+              approved, policy.apps.count <= maximum else { return nil }
+        let tokens: Set<ApplicationToken>
+        if policy.apps.isEmpty {
+            tokens = []
+        } else {
+            if let installed = try? await installedApps() {
+                tokens = Set(policy.apps.compactMap { installed[$0.lowercased()] })
+            } else {
+                // An extension may only have the inventory the app shared at its last sync.
+                let known = Set(policy.apps.compactMap { cached[$0.lowercased()] })
+                guard known.count == policy.apps.count else { return nil }
+                tokens = known
+            }
+        }
+        guard !Task.isCancelled, approved, FocusNotificationVault.read()?.consent == policy.consent else { return nil }
+        let previous = fleetStore.shield.applications ?? []
+        if previous != tokens { fleetStore.shield.applications = tokens.isEmpty ? nil : tokens }
+        guard (fleetStore.shield.applications ?? []) == tokens else { return nil }
+        return policy.needsReceipt || previous != tokens ? policy.revision : nil
+    }
 #endif
 
     static var approved: Bool {
@@ -99,12 +133,18 @@ enum WorkFocusSettings {
         return snapshot
     }
 
-    static func enableConsoleApps(session: Session, deviceID: String, apps: [String: ApplicationToken]) -> Bool {
+    static func enableConsoleApps(session: Session, deviceID: String, apps: [String: ApplicationToken], allowFleetPolicies: Bool = false) -> Bool {
         guard dataAccess, !apps.isEmpty else { return false }
-        if let snapshot = consoleAppSnapshot, snapshot.session == session, snapshot.deviceID == deviceID { return true }
+        if var snapshot = consoleAppSnapshot, snapshot.session == session, snapshot.deviceID == deviceID {
+            if allowFleetPolicies && snapshot.fleetAppControlAllowed != true {
+                snapshot.fleetAppControlAllowed = true
+                return FocusNotificationVault.save(snapshot)
+            }
+            return true
+        }
         let consent = UUID().uuidString.lowercased()
         guard FocusNotificationVault.save(.init(session: session, consent: consent, deviceID: deviceID,
-            revision: nil, selection: FamilyActivitySelection(includeEntireCategory: false), installedApps: apps)) else { return false }
+            revision: nil, selection: FamilyActivitySelection(includeEntireCategory: false), installedApps: apps, fleetAppControlAllowed: allowFleetPolicies)) else { return false }
         store.clearAllSettings()
         UserDefaults.standard.set(deviceID, forKey: demoDeviceKey)
         UserDefaults.standard.set(consent, forKey: demoConsentKey)
@@ -137,7 +177,7 @@ enum WorkFocusSettings {
         var selection = FamilyActivitySelection(includeEntireCategory: false)
         selection.applicationTokens = tokens
         let updated = FocusNotificationState(session: snapshot.session, consent: snapshot.consent, deviceID: snapshot.deviceID,
-            revision: revision, selection: selection, installedApps: installedApps)
+            revision: revision, selection: selection, installedApps: installedApps, fleetAppControlAllowed: snapshot.fleetAppControlAllowed)
         guard FocusNotificationVault.save(updated) else { return snapshot }
         store.shield.applicationCategories = .all(except: tokens)
         return updated
@@ -161,7 +201,7 @@ enum WorkFocusSettings {
             selection.categoryTokens.isEmpty && selection.webDomainTokens.isEmpty
     }
 
-    static func report(commandID: String? = nil) -> WorkFocusReport {
+    static func report(commandID: String? = nil, fleetRevision: String? = nil) -> WorkFocusReport {
         guard !permissionMissing else {
             return .init(state: .permissionRequired, appPushToken: lostConsolePermission ? appPushToken : nil)
         }
@@ -170,7 +210,7 @@ enum WorkFocusSettings {
         if let snapshot = consoleAppSnapshot {
             return .init(state: isApplied(snapshot.selection) ? .active : .off,
                          confirmedRevision: snapshot.revision, demoConsent: consent, appliedCommandID: commandID,
-                         appPushToken: appPushToken, focusAlerts: focusAlerts, consoleApps: true)
+                         appPushToken: appPushToken, focusAlerts: focusAlerts, consoleApps: true, fleetPolicies: snapshot.fleetAppControlAllowed == true, fleetRevision: fleetRevision)
         }
 #endif
         let active = isApplied(savedSelection())
@@ -222,6 +262,7 @@ enum WorkFocusSettings {
         guard defaults.string(forKey: demoConsentKey) != nil else { return }
 #if VELOX_WORK_FOCUS_NOTICE
         FocusNotificationVault.clear()
+        fleetStore.clearAllSettings()
         focusAlerts = false
 #endif
         store.clearAllSettings()

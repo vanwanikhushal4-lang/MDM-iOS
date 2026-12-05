@@ -7,6 +7,7 @@ import { digest, now, openStore, secret } from './store.mjs';
 import { automatedEnrollment } from './automated-enrollment.mjs';
 import { userEnrollment } from './user-enrollment.mjs';
 import { appLicenses } from './app-licenses.mjs';
+import { fleetPolicies } from './fleet-policies.mjs';
 import { appArtwork } from './app-artwork.mjs';
 import { declarativeApps, supportsDeclarativeApps } from './declarative-apps.mjs';
 
@@ -163,7 +164,9 @@ export function createService(config) {
   const adminDigest = Buffer.from(digest(config.adminToken), 'hex');
   const wake = config.wake ?? (push => sendWake(config, push));
   const wakeWorkFocus = config.wakeWorkFocus ?? (config.workFocusAPNs &&
-    ((token, alerts) => sendWorkFocusWake(config.workFocusAPNs, token, veloxAppID, alerts)));
+    ((token, alerts, fleetPolicy) => sendWorkFocusWake(config.workFocusAPNs, token, veloxAppID, alerts, fleetPolicy)));
+  const fleet = fleetPolicies(store, config, { physicalAppAccess, isSimulator, wakeWorkFocus, iconsFor });
+  if (!agentOnly) fleet.restore();
   const focusAlertRetries = new Map();
   const focusPermissionProbes = new Map();
   let sending = false;
@@ -507,7 +510,7 @@ export function createService(config) {
         state: focusDemo?.state ?? null,
         enabled: focusDemo ? Boolean(focusDemo.enabled) : null,
       } } : {}),
-      ...(focusDemoAvailable && !internal ? { workFocusDemoAvailable: true,
+      ...(focusDemoAvailable && !internal ? { fleetPolicy: fleet.agentPolicy(device), workFocusDemoAvailable: true,
         workFocusCommand: focusDemo?.state === 'queued' && focusDemo.consent === focusConsent ? {
           id: focusDemo.command, enabled: Boolean(focusDemo.enabled), consent: focusDemo.consent, revision: focusDemo.revision,
         } : null,
@@ -624,14 +627,18 @@ export function createService(config) {
     const policy = workAppsForDevice.get(device.id);
     const workApps = policy?.transport === 'declaration' ? policy : null;
     const appRows = managedApps.rows(device.id);
-    requireValue(device.phase === 'enrolled' && (device.ddm_token || appAccess || workApps || appRows.length) && typeof data.Endpoint === 'string',
+    const fleetDeclaration = fleet.declaration(device.id);
+    requireValue(device.phase === 'enrolled' && (device.ddm_token || appAccess || workApps || appRows.length || fleetDeclaration) && typeof data.Endpoint === 'string',
       'Declarative management has not been enabled.', 403);
-    const { result, declarations } = ddmManifest(device, appAccess, workApps, add => managedApps.appendDeclarations(appRows, add));
+    const { result, declarations } = ddmManifest(device, appAccess, workApps, add => {
+      managedApps.appendDeclarations(appRows, add);
+      fleet.append(fleetDeclaration, add);
+    });
     db.prepare('UPDATE devices SET last_seen = ? WHERE id = ?').run(now(), device.id);
     if (data.Endpoint === 'tokens') return send(res, 200, {
       SyncTokens: {
         DeclarationsToken: result.DeclarationsToken,
-        Timestamp: [device.ddm_updated, appAccess?.updated, workApps?.updated, ...appRows.map(row => row.updated)].filter(Boolean).sort().at(-1),
+        Timestamp: [device.ddm_updated, appAccess?.updated, workApps?.updated, fleetDeclaration?.updated, ...appRows.map(row => row.updated)].filter(Boolean).sort().at(-1),
       },
     });
     if (data.Endpoint === 'declaration-items') return send(res, 200, result);
@@ -643,6 +650,7 @@ export function createService(config) {
       store.atomic(() => {
         db.prepare('UPDATE devices SET ddm_status = ? WHERE id = ?').run(JSON.stringify({ received: now(), report }), device.id);
         managedApps.observe(device.id, appRows, report);
+        fleet.observe(fleetDeclaration, report);
         const entries = report.StatusItems?.management?.declarations;
         const configurations = Array.isArray(entries?.configurations) ? entries.configurations : [];
         const active = entry => entry?.active === true && entry.valid === 'valid';
@@ -733,7 +741,11 @@ export function createService(config) {
     requireValue(current.phase === 'enrolled' && statusValues.has(data.Status) &&
       (data.Status === 'Idle' || typeof data.CommandUUID === 'string'), 'Invalid or unenrolled command response.');
     db.prepare('UPDATE devices SET last_seen = ? WHERE id = ?').run(now(), current.id);
-    return send(res, 200, store.connect(current, data, { userEnrollment: !!account }) ?? undefined, formats.plist);
+    const reply = store.connect(current, data, { userEnrollment: !!account });
+    if (data.QueryResponses && data.Status === 'Acknowledged') {
+      store.atomic(() => fleet.reconcile({ ...store.details(device.id), mode: account?.mode }));
+    }
+    return send(res, 200, reply ?? undefined, formats.plist);
   }
 
   async function handleAgent(req, res, path) {
@@ -755,6 +767,7 @@ export function createService(config) {
           report.workFocus.demoConsent = consent;
           if (input.workFocus.focusAlerts === true) report.workFocus.focusAlerts = true;
           if (input.workFocus.consoleApps === true) report.workFocus.consoleApps = true;
+          if (typeof input.workFocus.fleetPolicies === 'boolean') report.workFocus.fleetPolicies = input.workFocus.fleetPolicies;
         }
         if ((state === 'active' || report.workFocus.demoConsent) && typeof confirmedRevision === 'string' && /^[a-f0-9]{64}$/.test(confirmedRevision)) {
           report.workFocus.confirmedRevision = confirmedRevision;
@@ -802,7 +815,12 @@ export function createService(config) {
         db.prepare(`UPDATE devices SET last_agent = ?, reported = ?,
           agent = CASE WHEN ? THEN NULL ELSE agent END WHERE id = ?`)
           .run(now(), JSON.stringify(report), managed ? 1 : 0, device.id);
-        return publicStatus(store.details(device.id));
+        const updated = store.details(device.id);
+        if (!agentOnly) {
+          fleet.reconcile({ ...updated, mode: userForDevice.get(device.id)?.mode });
+          fleet.acknowledge(updated, input.workFocus);
+        }
+        return publicStatus(updated);
       });
       return send(res, 200, status);
     }
@@ -876,6 +894,22 @@ export function createService(config) {
 
   async function handleAdmin(req, res, path) {
     requireValue(isAdmin(req), 'Admin authorization required.', 401);
+    const fleetRoute = path.match(/^\/api\/admin\/policies(?:\/([0-9a-f-]{36})(\/retry|\/remove)?)?$/);
+    if (!agentOnly && fleetRoute) {
+      const [, id, action] = fleetRoute;
+      if (!id && req.method === 'GET') return send(res, 200, fleet.list());
+      if (id && action === '/remove' && req.method === 'POST') {
+        fleet.remove(id, (await readJSON(req)).version);
+      } else if (id && action === '/retry' && req.method === 'POST') {
+        fleet.retry(id);
+      } else if ((!id && req.method === 'POST') || (id && !action && req.method === 'PUT')) {
+        const saved = fleet.save(id, await readJSON(req));
+        void fleet.wakeAgents();
+        return send(res, id ? 200 : 201, { id: saved });
+      } else throw new RequestError(404, 'Policy action not found.');
+      void fleet.wakeAgents();
+      return send(res, 200, { id });
+    }
     if (req.method === 'GET' && path === '/api/admin/ade') {
       return send(res, 200, { enabled: !!ade, ...(agentOnly ? { agentOnly: true } : {}) });
     }
@@ -1265,6 +1299,7 @@ export function createService(config) {
   }
   if (!agentOnly) {
     const timer = setInterval(() => {
+      fleet.wakeAgents().catch(error => console.error('Fleet wake failed:', error.name));
       pump().catch(error => console.error('MDM wake failed:', error.code ?? error.name));
       licenses?.pump().catch(error => console.error('Apps and Books sync failed:', error.code ?? error.name));
     }, 5_000);

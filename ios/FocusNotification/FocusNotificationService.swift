@@ -54,20 +54,30 @@ final class FocusNotificationService: UNNotificationServiceExtension {
         }
         let client = AgentClient()
 
-        func report(_ snapshot: FocusNotificationState, commandID: String? = nil) -> DeviceReport {
+        func report(_ snapshot: FocusNotificationState, commandID: String? = nil, fleetRevision: String? = nil) -> DeviceReport {
             let deviceReport = DeviceReport.current()
             return .init(model: deviceReport.model, osVersion: deviceReport.osVersion, appVersion: deviceReport.appVersion,
                          battery: deviceReport.battery, workFocus: .init(
                             state: WorkFocusSettings.isApplied(snapshot.selection) ? .active : .off,
                             confirmedRevision: snapshot.revision, demoConsent: snapshot.consent,
                             appliedCommandID: commandID, focusAlerts: true, notificationConfirmed: commandID == nil ? nil : true,
-                            consoleApps: snapshot.installedApps == nil ? nil : true, fromNotification: true))
+                            consoleApps: snapshot.installedApps == nil ? nil : true, fromNotification: true,
+                            fleetPolicies: snapshot.fleetAppControlAllowed == true, fleetRevision: fleetRevision))
         }
 
         do {
             let status = try await client.checkIn(snapshot.session, report: report(snapshot))
             try Task.checkCancellation()
-            guard status.deviceID == snapshot.deviceID, let command = status.workFocusCommand,
+            guard status.deviceID == snapshot.deviceID else { return }
+            if let policy = status.fleetPolicy,
+               let revision = await WorkFocusSettings.applyFleetPolicy(policy, deviceID: status.deviceID) {
+                _ = try await client.checkIn(snapshot.session, report: report(snapshot, fleetRevision: revision))
+                if status.workFocusCommand == nil {
+                    finish(body: policy.apps.isEmpty ? "The fleet app restriction was removed." : "Your app policy was updated.")
+                    return
+                }
+            }
+            guard let command = status.workFocusCommand,
                   command.consent == snapshot.consent,
                   let current = FocusNotificationVault.read(), current.consent == snapshot.consent,
                   current.session == snapshot.session,

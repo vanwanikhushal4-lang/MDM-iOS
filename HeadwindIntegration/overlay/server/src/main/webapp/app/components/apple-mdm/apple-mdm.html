@@ -9,10 +9,14 @@
 <section class="apple-mdm" ng-if="apple.consoleReady">
     <header class="apple-heading">
         <div>
-            <h1>{{ apple.agentOnly ? 'Velox app connections' : 'Apple devices' }}</h1>
-            <p>{{ apple.agentOnly ? 'Pair an iPhone or iPad to manage work links and messages inside Velox.' : 'Manage your iPhone and iPad fleet' }}</p>
+            <h1>{{ apple.agentOnly ? 'Velox app connections' : apple.policiesPage ? 'iPhone policies' : 'Apple devices' }}</h1>
+            <p>{{ apple.agentOnly ? 'Pair an iPhone or iPad to manage work links and messages inside Velox.' : apple.policiesPage ? 'Apply shared rules to enrolled iPhones.' : 'Manage your iPhone and iPad fleet' }}</p>
         </div>
-        <button type="button" class="btn btn-default" ng-click="apple.refresh()" ng-disabled="apple.busy">Refresh</button>
+        <div class="apple-ade-actions">
+            <a ng-if="!apple.agentOnly && !apple.policiesPage" class="btn btn-primary" href="#/apple-devices?tab=policies">Policies</a>
+            <a ng-if="apple.policiesPage" class="btn btn-default" href="#/apple-devices">Back to devices</a>
+            <button ng-if="!apple.policiesPage" type="button" class="btn btn-default" ng-click="apple.refresh()" ng-disabled="apple.busy">Refresh</button>
+        </div>
     </header>
 
     <div class="alert alert-danger" ng-if="apple.error" role="alert">{{ apple.error }}</div>
@@ -29,7 +33,72 @@
                 ng-click="apple.select(row)" ng-disabled="apple.busy">View device</button>
     </div>
 
-    <div class="apple-layout" aria-busy="{{ apple.busy }}">
+    <section class="apple-policy-page" ng-if="apple.policiesPage && !apple.agentOnly" ng-controller="FleetPoliciesController as policy">
+        <div class="alert alert-danger" role="alert" ng-if="policy.error">{{ policy.error }} <button class="btn btn-default btn-sm" ng-click="policy.refresh()" ng-disabled="policy.busy">Refresh</button></div>
+        <p class="alert alert-success" ng-if="policy.notice" role="status">{{ policy.notice }}</p>
+        <p ng-if="!policy.data && !policy.error" role="status">Loading policies…</p>
+        <div ng-if="policy.data">
+            <div class="apple-policy-starters" ng-if="!policy.draft">
+                <button type="button" ng-click="policy.edit(null, 'social')"><span class="glyphicon glyphicon-ban-circle" aria-hidden="true"></span><strong>No social media</strong><small>Choose which social apps to block.</small></button>
+                <button type="button" ng-click="policy.edit(null, 'sharing')"><span class="glyphicon glyphicon-lock" aria-hidden="true"></span><strong>Protect work documents</strong><small>Keep work files out of personal apps.</small></button>
+                <button type="button" ng-click="policy.edit()"><span class="glyphicon glyphicon-plus" aria-hidden="true"></span><strong>Custom app policy</strong><small>Build your own list of blocked apps.</small></button>
+            </div>
+            <div class="apple-panel apple-policy-editor" ng-if="policy.draft">
+                <form ng-submit="policy.save()">
+                    <h2>{{ policy.draft.id ? 'Edit policy' : 'Create policy' }}</h2>
+                    <label class="apple-field">Policy name<input class="form-control" ng-model="policy.draft.name" required maxlength="80" placeholder="e.g. No social media"></label>
+                    <fieldset ng-if="policy.draft.kind === 'blockApps'"><legend>Apps to block · {{ policy.draft.apps.length }} selected</legend>
+                        <label class="sr-only" for="fleet-app-search">Search apps</label><input class="form-control" id="fleet-app-search" type="search" ng-model="policy.appSearch" placeholder="Search apps">
+                        <div class="apple-policy-checks"><label ng-repeat="app in policy.choices | filter:{name:policy.appSearch} track by app.id">
+                            <input type="checkbox" ng-checked="policy.hasApp(app)" ng-click="policy.toggleApp(app)" ng-disabled="!policy.hasApp(app) && policy.draft.apps.length >= 50">
+                            <span apple-app-icon="app" apple-icon-url="policy.icon(app)"></span>{{ app.name }}</label></div>
+                        <details><summary>Add an app missing from the list</summary>
+                            <div class="apple-fields">
+                                <label>App name<input class="form-control" ng-model="policy.additionalApp.name" maxlength="100"></label>
+                                <label>Bundle ID<input class="form-control" ng-model="policy.additionalApp.id" maxlength="199" placeholder="com.example.reader"></label>
+                                <button type="button" class="btn btn-default" ng-click="policy.addApp()" ng-disabled="policy.draft.apps.length >= 50">Add app</button>
+                            </div>
+                        </details>
+                        <p class="apple-muted">Only the apps you select are covered. On personal iPhones, MDM checks newly installed apps when it syncs.</p>
+                    </fieldset>
+                    <p ng-if="policy.draft.kind === 'workSharing'">Work documents and copied work content stay within managed apps that support these controls.</p>
+                    <fieldset><legend>Apply to</legend>
+                        <label><input type="radio" ng-model="policy.draft.scope" value="all"> All enrolled iPhones, including future enrollments</label>
+                        <label><input type="radio" ng-model="policy.draft.scope" value="selected"> Selected iPhones</label>
+                        <div class="apple-policy-checks" ng-if="policy.draft.scope === 'selected'"><label ng-repeat="d in policy.data.devices track by d.id">
+                            <input type="checkbox" ng-checked="policy.draft.targets.includes(d.id)" ng-click="policy.togglePhone(d.id)">{{ d.label }}</label>
+                            <p ng-if="!policy.data.devices.length">No enrolled iPhones yet.</p></div>
+                    </fieldset>
+                    <fieldset ng-if="policy.draft.id"><legend>Status</legend><label><input type="checkbox" ng-model="policy.draft.enabled"> Policy active</label></fieldset>
+                    <div class="apple-ade-actions"><button class="btn btn-primary" type="submit" ng-disabled="policy.busy || (policy.draft.kind === 'blockApps' && !policy.draft.apps.length) || (policy.draft.scope === 'selected' && !policy.draft.targets.length)">{{ policy.draft.enabled ? 'Apply policy' : 'Save paused policy' }}</button>
+                    <button type="button" class="btn btn-default" ng-disabled="policy.busy" ng-click="policy.draft = null">Cancel</button></div>
+                </form>
+                <details ng-if="policy.draft.id" class="apple-enrollment-menu"><summary>Remove policy</summary>
+                    <p>Remove this policy from its iPhones? Their other policies will still apply.</p>
+                    <button type="button" class="btn btn-danger" ng-disabled="policy.busy" ng-click="policy.remove(policy.draft)">Confirm removal</button>
+                </details>
+            </div>
+            <div class="apple-panel apple-policy-cleanup" ng-if="!policy.draft && policy.pendingRemovals.length">
+                <h2>Pending removals</h2><div class="apple-policy-result" ng-repeat="row in policy.pendingRemovals"><strong>{{ row.label }}</strong><span>{{ row.kind }} · {{ row.state }}</span></div>
+            </div>
+            <div ng-if="!policy.draft && !policy.data.policies.length" class="apple-panel apple-policy-empty"><h2>No policies yet</h2><p>Choose a policy above to apply it to your iPhones.</p></div>
+            <div ng-if="!policy.draft && policy.data.policies.length" class="apple-layout">
+                <aside class="apple-panel"><h2>Saved policies</h2><button type="button" class="apple-device" ng-repeat="p in policy.data.policies track by p.id" ng-class="{'is-selected':policy.current.id === p.id}" ng-click="policy.pick(p)">{{ p.name }}</button></aside>
+                <article class="apple-panel apple-policy-detail" ng-if="policy.current">
+                    <header class="apple-heading"><div><h2>{{ policy.current.name }}</h2><p>{{ policy.current.scope === 'all' ? 'All enrolled iPhones, including future enrollments' : 'Selected iPhones' }}</p></div>
+                        <button class="btn btn-default" ng-click="policy.edit(policy.current)">Edit policy</button></header>
+                    <div ng-if="policy.current.kind === 'blockApps'"><h3>Blocked apps</h3><ul class="apple-assigned-apps"><li ng-repeat="app in policy.current.apps track by app.id"><span apple-app-icon="app" apple-icon-url="policy.icon(app)"></span>{{ app.name }}</li></ul></div>
+                    <p ng-if="policy.current.kind === 'workSharing'">Keep work documents and copied work content inside managed apps.</p>
+                    <h3>iPhone results</h3><p role="status">{{ policy.current.enabled ? policy.current.applied + ' of ' + policy.current.rows.length + ' iPhones confirmed' : 'Policy paused' }}</p>
+                    <div ng-repeat="row in policy.current.rows track by row.id" class="apple-policy-result"><strong>{{ row.label }}</strong><span class="apple-state" ng-class="{'state-enrolled':row.state === 'Applied'}">{{ row.state }}</span></div>
+                    <p ng-if="!policy.current.rows.length" class="apple-empty-state">Waiting for an enrolled iPhone.</p>
+                    <button type="button" class="btn btn-default" ng-if="(policy.current.rows | filter:{state:'Waiting for iPhone'}).length || (policy.current.rows | filter:{state:'Failed'}).length" ng-click="policy.retry(policy.current)" ng-disabled="policy.busy">Retry delivery</button>
+                </article>
+            </div>
+        </div>
+    </section>
+
+    <div ng-if="!apple.policiesPage" class="apple-layout" aria-busy="{{ apple.busy }}">
         <aside class="apple-panel apple-fleet" aria-label="Apple fleet">
             <h2 class="apple-fleet-heading">Devices</h2>
             <label for="apple-device-search" class="sr-only">Search devices</label>

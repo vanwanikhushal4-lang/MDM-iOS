@@ -87,6 +87,7 @@ struct DeviceStatus: Codable, Sendable {
 #if VELOX_WORK_FOCUS
     let workFocusDemoAvailable: Bool?
     let workFocusCommand: WorkFocusCommand?
+    var fleetPolicy: FleetAppPolicy? = nil
 #endif
     let lastCheckIn: Date?
     let model: String?
@@ -175,14 +176,14 @@ struct DeviceReport: Encodable, Sendable {
     let workFocus: WorkFocusReport
 #endif
 
-    @MainActor static func current(workFocusCommandID: String? = nil) -> Self {
+    @MainActor static func current(workFocusCommandID: String? = nil, fleetRevision: String? = nil) -> Self {
         let device = UIDevice.current
         device.isBatteryMonitoringEnabled = true
         let battery = device.batteryLevel >= 0 ? Double(device.batteryLevel) : nil
         let appVersion = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1"
 #if VELOX_WORK_FOCUS
         return .init(model: device.model, osVersion: device.systemVersion, appVersion: appVersion,
-                     battery: battery, workFocus: WorkFocusSettings.report(commandID: workFocusCommandID))
+                     battery: battery, workFocus: WorkFocusSettings.report(commandID: workFocusCommandID, fleetRevision: fleetRevision))
 #else
         return .init(
             model: device.model, osVersion: device.systemVersion,

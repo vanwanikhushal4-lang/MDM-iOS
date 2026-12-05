@@ -150,6 +150,11 @@ final class AgentModel {
                 noteWorkFocusPermissionLoss()
             } else {
 #if VELOX_WORK_FOCUS_NOTICE
+                if let policy = next.fleetPolicy, let revision = await WorkFocusSettings.applyFleetPolicy(policy, deviceID: next.deviceID) {
+                    guard self.session == session, sequence >= acceptedUpdate else { return }
+                    _ = try await client.checkIn(session, report: .current(fleetRevision: revision))
+                    workFocusDemoUpdate += 1
+                }
                 let usesConsoleApps = WorkFocusSettings.consoleAppSnapshot != nil
 #else
                 let usesConsoleApps = false

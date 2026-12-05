@@ -199,7 +199,7 @@
         });
         var commandLabels = {
             workAppsPolicy: 'Apply work-app access policy', agentWorkAccess: 'Change work access in Velox',
-            declarative: 'Sync device policies', deviceAppAccess: 'Change app access',
+            fleetPolicy: 'Apply iPhone fleet policy', declarative: 'Sync device policies', deviceAppAccess: 'Change app access',
             simulatorAppAccess: 'Change app access', simulatorResult: 'Simulator result',
             workDataPolicy: 'Update work data policy', location: 'Request device location'
         };
@@ -1252,11 +1252,13 @@
         };
         var selectedDevice = $location.search().device;
         var selectedTab = $location.search().tab;
+        vm.policiesPage = selectedTab === 'policies';
         run(function () {
             return api('GET', 'ade').then(function (status) {
                 vm.agentOnly = status.agentOnly === true;
-                return refresh();
+                if (!vm.policiesPage) return refresh();
             }).then(function () {
+                if (vm.policiesPage) return;
                 if (!vm.agentOnly) pollPermissionAlerts();
                 var device = vm.devices.find(function (row) { return row.id === selectedDevice; }) ||
                     vm.devices.find(function (row) { return row.phase === 'enrolled' || row.phase === 'paired'; }) ||
@@ -1274,5 +1276,119 @@
             stopFleetPolling();
             if (permissionPollTimer) $timeout.cancel(permissionPollTimer);
         });
+    }).controller('FleetPoliciesController', function ($http, $scope, $timeout, $document, $injector) {
+        var vm = this;
+        var timer, closed = false, requestNumber = 0;
+        var icons = $injector.has('appleBundledAppIcons') ? $injector.get('appleBundledAppIcons') : {};
+        vm.types = { blockApps: 'Block apps', workSharing: 'Protect work documents' };
+        function request(method, path, data) {
+            return $http({ method: method, url: 'rest/private/apple-mdm/policies' + path,
+                headers: { 'X-Apple-MDM-Admin': '1' }, data: data }).then(function (res) { return res.data; });
+        }
+        function failure(err) { vm.error = err.data && err.data.error || 'Couldn’t load the latest policy information.'; }
+        function load() {
+            var number = ++requestNumber;
+            return request('GET', '').then(function (data) {
+                if (closed || number !== requestNumber) return;
+                var byDevice = {};
+                data.deliveries.forEach(function (d) { byDevice[d.device + d.kind] = d; });
+                data.policies.forEach(function (p) {
+                    p.rows = data.devices.filter(function (d) { return p.scope === 'all' || p.targets.includes(d.id); })
+                        .map(function (d) {
+                            var delivery = byDevice[d.id + p.kind];
+                            return { id: d.id, label: d.label, state: p.enabled ? delivery && delivery.state || 'Waiting for iPhone' :
+                                delivery && delivery.clearing && delivery.state !== 'Applied' ? delivery.state : 'Paused' };
+                        });
+                    p.applied = p.rows.filter(function (row) { return row.state === 'Applied'; }).length;
+                });
+                vm.pendingRemovals = data.deliveries.filter(function (d) { return d.clearing && d.state !== 'Applied'; })
+                    .map(function (d) {
+                        var phone = data.devices.find(function (item) { return item.id === d.device; });
+                        return { label: phone.label, kind: vm.types[d.kind], state: d.state };
+                    });
+                vm.data = data;
+                vm.error = null;
+                vm.current = data.policies.find(function (p) { return p.id === vm.selected; }) || data.policies[0];
+            });
+        }
+        function poll() {
+            if (closed) return;
+            timer = $timeout(function () {
+                if (vm.busy || vm.draft || $document[0].hidden) return poll();
+                return load().catch(failure).finally(poll);
+            }, 12000);
+        }
+        function run(fn) {
+            if (vm.busy) return;
+            vm.busy = true;
+            vm.error = null;
+            return fn().catch(failure).finally(function () { vm.busy = false; });
+        }
+        vm.refresh = function () { return run(load); };
+        vm.pick = function (p) { vm.selected = p.id; vm.current = p; vm.draft = null; vm.notice = null; };
+        vm.edit = function (policy, starter) {
+            var draft = policy ? angular.copy(policy) : { name: '', kind: 'blockApps', apps: [], targets: [], scope: 'all', enabled: true };
+            if (starter === 'social') {
+                draft.name = 'No social media';
+                draft.apps = vm.data.catalog.filter(function (app) {
+                    return vm.data.socialApps.some(function (id) { return id.toLowerCase() === app.id.toLowerCase(); });
+                });
+            } else if (starter === 'sharing') { draft.name = 'Protect work documents'; draft.kind = 'workSharing'; }
+            vm.draft = draft;
+            vm.additionalApp = {};
+            vm.choices = vm.data.catalog.slice();
+            vm.appSearch = '';
+            vm.error = vm.notice = null;
+        };
+        vm.hasApp = function (app) { return vm.draft.apps.some(function (a) { return a.id === app.id; }); };
+        vm.toggleApp = function (app) {
+            vm.draft.apps = vm.hasApp(app) ? vm.draft.apps.filter(function (a) { return a.id !== app.id; }) : vm.draft.apps.concat([app]);
+        };
+        vm.addApp = function () {
+            var item = vm.additionalApp;
+            var id = (item.id || '').trim(), name = (item.name || '').trim();
+            if (!name || id.length >= 200 || !/^[a-zA-Z0-9-]+(?:\.[a-zA-Z0-9-]+)+$/.test(id)) {
+                vm.error = 'Enter the app name and its bundle ID, such as com.example.reader.';
+                return;
+            }
+            var app = vm.choices.find(function (choice) { return choice.id.toLowerCase() === id.toLowerCase(); });
+            if (!app) { app = { id: id, name: name }; vm.choices.push(app); }
+            if (!vm.hasApp(app)) vm.toggleApp(app);
+            vm.additionalApp = {};
+            vm.appSearch = app.name;
+            vm.error = null;
+        };
+        vm.togglePhone = function (id) {
+            var list = vm.draft.targets, index = list.indexOf(id);
+            if (index < 0) list.push(id); else list.splice(index, 1);
+        };
+        vm.icon = function (app) { return icons[app.id.toLowerCase()] || vm.data.appIcons[app.id.toLowerCase()]; };
+        vm.save = function () {
+            var d = vm.draft;
+            var body = { name: d.name, kind: d.kind, apps: d.apps, targets: d.targets, scope: d.scope, enabled: d.enabled, version: d.version };
+            return run(function () {
+                return request(d.id ? 'PUT' : 'POST', d.id ? '/' + d.id : '', body).then(function (saved) {
+                    vm.selected = saved.id;
+                    vm.draft = null;
+                    vm.notice = body.enabled ? 'Policy saved. Delivery is tracked below.' : 'Policy paused. Other policies still apply.';
+                    return load();
+                });
+            });
+        };
+        vm.remove = function (p) {
+            return run(function () {
+                return request('POST', '/' + p.id + '/remove', { version: p.version }).then(function () {
+                    vm.draft = null;
+                    vm.notice = 'Policy removed. Other policies still apply.';
+                    return load();
+                });
+            });
+        };
+        vm.retry = function (p) {
+            return run(function () { return request('POST', '/' + p.id + '/retry', {}).then(load); });
+        };
+        vm.refresh();
+        poll();
+        $scope.$on('$destroy', function () { closed = true; $timeout.cancel(timer); });
     });
 }());

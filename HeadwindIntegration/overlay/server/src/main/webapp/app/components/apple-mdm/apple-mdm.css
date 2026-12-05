@@ -492,3 +492,28 @@
         from { opacity: 0; transform: translateY(4px); }
     }
 }
+
+.apple-policy-starters { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,190px),1fr)); gap: 12px; margin-bottom: 18px; }
+.apple-policy-starters button { display: grid; gap: 5px; text-align: left; padding: 17px; border: 1px solid var(--apple-edge); border-radius: 14px; background: var(--apple-surface); color: var(--apple-ink); }
+.apple-policy-starters button:hover, .apple-policy-starters button:focus-visible { border-color: var(--apple-accent); background: var(--apple-selected); }
+.apple-policy-starters .glyphicon { margin-bottom: 7px; color: var(--apple-accent); }
+.apple-policy-starters small, .apple-policy-result span { color: var(--apple-muted); }
+.apple-policy-editor form { max-width: 740px; }
+.apple-policy-editor fieldset { margin: 18px 0; min-width: 0; }
+.apple-policy-editor legend { color: var(--apple-ink); border: 0; margin: 0 0 8px; font-size: 16px; font-weight: 600; }
+.apple-policy-editor fieldset > label { display: block; font-weight: 400; }
+.apple-policy-checks { display: grid; grid-template-columns: repeat(auto-fill,minmax(min(100%,190px),1fr)); gap: 4px; padding: 6px; max-height: 250px; overflow: auto; margin: 8px 0; border: 1px solid var(--apple-edge); border-radius: 9px; }
+.apple-policy-checks label { display: flex; gap: 8px; align-items: center; padding: 6px; margin: 0; border-radius: 6px; overflow-wrap: anywhere; font-weight: 450; }
+.apple-policy-checks input { flex-shrink: 0; margin: 0; }
+.apple-policy-checks label:has(input:checked) { background: var(--apple-selected); }
+.apple-policy-detail .apple-heading { flex-wrap: wrap; }
+.apple-policy-result { display: flex; gap: 8px; flex-wrap: wrap; justify-content: space-between; align-items: center; border-top: 1px solid var(--apple-edge); padding: 10px 0; }
+.apple-policy-empty p, .apple-policy-detail header p { margin-bottom: 0; }
+@media (prefers-reduced-motion: no-preference) {
+    .apple-policy-editor, .apple-policy-detail, .apple-policy-starters button { animation: apple-appear 280ms cubic-bezier(.16,1,.3,1) both; }
+    .apple-policy-starters button:nth-child(2) { animation-delay: 40ms; }
+    .apple-policy-starters button:nth-child(3) { animation-delay: 80ms; }
+    .apple-policy-starters button, .apple-policy-checks label { transition: border-color 150ms ease, background-color 150ms ease, transform 150ms ease; }
+    .apple-policy-starters button:active { transform: scale(.985); }
+}
+.apple-policy-cleanup { margin: 14px 0; }
