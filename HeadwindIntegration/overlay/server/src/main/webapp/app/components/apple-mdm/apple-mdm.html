@@ -23,7 +23,7 @@
         <span class="glyphicon glyphicon-exclamation-sign" aria-hidden="true"></span>
         <div>
             <strong>Lockdown Mode disconnected on {{ row.label }}</strong>
-            <p>Screen Time access was turned off. The user can reconnect by opening Velox MDM and allowing access again.</p>
+            <p>Screen Time access was turned off. After turning it back on, open Velox MDM on the iPhone and approve Screen Time if prompted.</p>
         </div>
         <button ng-if="apple.device.deviceID !== row.id" type="button" class="btn btn-default btn-sm"
                 ng-click="apple.select(row)" ng-disabled="apple.busy">View device</button>
@@ -202,6 +202,11 @@
                         Reported {{ apple.device.workFocus.reportedAt | date:'medium' }}
                     </small>
                     <div class="apple-focus-demo" ng-if="apple.device.workFocusDemo">
+                        <div class="apple-app-buttons apple-screen-time-status">
+                            <span class="apple-state state-enrolled" ng-if="apple.device.workFocusDemo.optedIn && !apple.screenTimeAccessLost()">Screen Time connected</span>
+                            <button ng-if="apple.device.workFocusDemo.permissionCheckAvailable" type="button" class="btn btn-default btn-sm"
+                                    ng-click="apple.checkScreenTimeAccess()" ng-disabled="apple.busy">Check Screen Time access</button>
+                        </div>
                         <p role="status" ng-switch="apple.device.workFocusDemo.state">
                             <span ng-switch-when="queued">Lockdown Mode {{ apple.device.workFocusDemo.enabled ? 'on' : 'off' }} queued.
                                 <span ng-if="apple.device.workFocusDemo.focusAlerts">Waiting for the iPhone’s Lockdown Mode notification.</span>

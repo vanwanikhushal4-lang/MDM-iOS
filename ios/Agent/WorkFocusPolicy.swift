@@ -162,7 +162,9 @@ enum WorkFocusSettings {
     }
 
     static func report(commandID: String? = nil) -> WorkFocusReport {
-        guard !permissionMissing else { return .init(state: .permissionRequired) }
+        guard !permissionMissing else {
+            return .init(state: .permissionRequired, appPushToken: lostConsolePermission ? appPushToken : nil)
+        }
         let consent = UserDefaults.standard.string(forKey: demoConsentKey)
 #if VELOX_WORK_FOCUS_NOTICE
         if let snapshot = consoleAppSnapshot {

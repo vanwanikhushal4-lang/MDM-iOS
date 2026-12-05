@@ -21,6 +21,7 @@ const workAppsActivation = 'velox.work-apps.activation';
 const workFocusStates = new Set(['active', 'off', 'permissionRequired']);
 const workFocusUUID = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/;
 const focusPermissionProbeInterval = 30 * 60_000;
+const focusPermissionRetryInterval = 60_000;
 const appPushTokenPattern = /^(?:[a-f0-9]{2}){8,256}$/;
 const maxBody = 768 * 1024;
 const chromeBundle = 'com.google.chrome.ios';
@@ -414,21 +415,29 @@ export function createService(config) {
     }
   }
 
+  async function requestFocusPermissionCheck(id, token, interval) {
+    const time = Date.now();
+    if (time - (focusPermissionProbes.get(id) ?? -Infinity) < interval) return 'recent';
+    focusPermissionProbes.set(id, time);
+    if (await wakeWorkFocus(store.unseal(token), false) !== 200) throw new Error('APNs rejected the permission check.');
+    return 'requested';
+  }
+
   async function probeFocusPermissions() {
     if (!config.workFocusDemo || !wakeWorkFocus) return;
     const time = Date.now();
     const stale = new Date(time - focusPermissionProbeInterval).toISOString();
     const candidates = db.prepare(`SELECT id, json_extract(reported, '$.workFocus.appPushToken') AS token
       FROM devices WHERE phase = 'enrolled' AND last_agent <= ?
-      AND json_extract(reported, '$.workFocus.demoConsent') IS NOT NULL
+      AND (json_extract(reported, '$.workFocus.demoConsent') IS NOT NULL OR
+           json_extract(reported, '$.workFocus.permissionLostAt') IS NOT NULL)
       AND json_extract(reported, '$.workFocus.appPushToken') IS NOT NULL`).all(stale);
     for (const [id, lastProbe] of focusPermissionProbes) {
       if (time - lastProbe >= focusPermissionProbeInterval) focusPermissionProbes.delete(id);
     }
-    await Promise.all(candidates.filter(({ id }) => !focusPermissionProbes.has(id)).map(async ({ id, token }) => {
-      focusPermissionProbes.set(id, time);
+    await Promise.all(candidates.map(async ({ id, token }) => {
       try {
-        await wakeWorkFocus(store.unseal(token), false);
+        await requestFocusPermissionCheck(id, token, focusPermissionProbeInterval);
       } catch {
         console.warn('Could not send a Lockdown Mode permission check.');
       }
@@ -488,6 +497,8 @@ export function createService(config) {
       workApps, assignedWorkApps: assignedApps, workAppRevision,
       ...(focusDemoAvailable && internal ? { workFocusDemo: {
         optedIn: Boolean(focusConsent),
+        permissionCheckAvailable: Boolean(wakeWorkFocus && agentReport.workFocus?.appPushToken &&
+          (focusConsent || agentReport.workFocus?.permissionLostAt)),
         permissionLostAt: agentReport.workFocus?.permissionLostAt ?? null,
         ready: Boolean(focusConsent && focusAppsReady(agentReport.workFocus, workAppRevision, assignedApps)),
         consoleApps: Boolean(focusConsent && agentReport.workFocus.consoleApps),
@@ -764,11 +775,12 @@ export function createService(config) {
             report.workFocus?.demoConsent !== previous?.demoConsent) {
           report.workFocus = previous;
         }
-        if (focusEnabled && report.workFocus?.demoConsent) {
-          const newToken = input.workFocus.appPushToken;
-          if (typeof newToken === 'string' && appPushTokenPattern.test(newToken)) {
+        if (focusEnabled && (report.workFocus?.demoConsent || report.workFocus?.permissionLostAt)) {
+          const newToken = input.workFocus?.appPushToken;
+          if (input.workFocus?.fromNotification !== true && typeof newToken === 'string' && appPushTokenPattern.test(newToken)) {
             report.workFocus.appPushToken = store.seal(newToken);
-          } else if (previous?.demoConsent === report.workFocus.demoConsent && previous.appPushToken) {
+          } else if (previous?.appPushToken && (previous.demoConsent === report.workFocus.demoConsent ||
+              previous.demoConsent === report.workFocus.revokedConsent)) {
             report.workFocus.appPushToken = previous.appPushToken;
           }
         }
@@ -1060,6 +1072,18 @@ export function createService(config) {
     }
     if (route === 'commands' && req.method === 'POST' && !resource) {
       const input = await readJSON(req);
+      if (input.action === 'workFocusCheck') {
+        const report = json(device.reported, {}).workFocus;
+        requireValue(config.workFocusDemo === true && device.phase === 'enrolled' && wakeWorkFocus &&
+          report?.appPushToken && (report.demoConsent || report.permissionLostAt),
+        'Open Velox on the iPhone so it can check Screen Time access.', 409);
+        try {
+          const outcome = await requestFocusPermissionCheck(id, report.appPushToken, focusPermissionRetryInterval);
+          return send(res, 202, { outcome });
+        } catch {
+          throw new RequestError(502, 'The background check could not reach Apple. Open Velox on the iPhone to check access.');
+        }
+      }
       const previousFocusCommand = input.action === 'workFocusDemo' ? focusDemoForDevice.get(id)?.command : null;
       const commandID = store.atomic(() => {
         const current = store.details(id);

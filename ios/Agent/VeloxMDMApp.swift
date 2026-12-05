@@ -32,7 +32,7 @@ final class WorkFocusPushDelegate: NSObject, UIApplicationDelegate {
 
     func watchPermissionWhileBackgrounded() {
         let application = UIApplication.shared
-        guard WorkFocusSettings.hasConsoleConsent, permissionCheck == nil else { return }
+        guard permissionCheck == nil, WorkFocusSettings.hasConsoleConsent || WorkFocusSettings.lostConsolePermission else { return }
         backgroundCheck = application.beginBackgroundTask(withName: "Report Screen Time access") { [weak self] in
             Task { @MainActor in self?.finishPermissionCheck(application) }
         }
@@ -41,15 +41,15 @@ final class WorkFocusPushDelegate: NSObject, UIApplicationDelegate {
             defer { finishPermissionCheck(application) }
             for attempt in 0..<20 {
                 guard !Task.isCancelled, application.applicationState == .background else { return }
-                if WorkFocusSettings.permissionMissing {
+                if WorkFocusSettings.hasConsoleConsent, WorkFocusSettings.permissionMissing {
                     await model.refresh(showError: false, showProgress: false)
-                    return
                 }
 #if VELOX_WORK_FOCUS_NOTICE
-                if attempt.isMultiple(of: 4), await WorkFocusSettings.permissionDeniedBySystem(),
+                if attempt.isMultiple(of: 4), WorkFocusSettings.lostConsolePermission, WorkFocusSettings.dataAccess {
+                    await model.refresh(showError: false, showProgress: false)
+                } else if attempt.isMultiple(of: 4), await WorkFocusSettings.permissionDeniedBySystem(),
                    !Task.isCancelled, model.noteWorkFocusPermissionLoss(confirmed: true) {
                     await model.refresh(showError: false, showProgress: false)
-                    return
                 }
 #endif
                 do {

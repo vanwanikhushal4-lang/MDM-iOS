@@ -27,11 +27,12 @@ test('Work Focus demo isolates devices, requires consent and the assigned app li
       const publish = list => api('PUT', path + '/work-apps', { apps: list }, admin);
       const details = async () => (await api('GET', path, null, admin)).data;
       const send = enabled => api('POST', path + '/commands', { action: 'workFocusDemo', enabled }, admin);
+      const checkPermission = () => api('POST', path + '/commands', { action: 'workFocusCheck' }, admin);
       const checkIn = async workFocus => (await api('POST', '/api/agent/checkin', {
         model: 'iPhone', osVersion: '27.2', appVersion: '1', workFocus,
       }, agent)).data;
       assert.equal((await publish(apps)).status, 200);
-      return { id, publish, details, send, checkIn };
+      return { id, publish, details, send, checkIn, checkPermission };
     }
 
     const first = await testPhone('First demo iPhone');
@@ -39,6 +40,7 @@ test('Work Focus demo isolates devices, requires consent and the assigned app li
     assert.equal((await first.send(true)).status, 409);
     await second.checkIn({ state: 'permissionRequired' });
     assert.equal((await second.details()).workFocusDemo.permissionLostAt, null);
+    assert.equal((await second.checkPermission()).status, 409);
 
     const consent = randomUUID();
     const revision = (await first.details()).workAppRevision;
@@ -131,9 +133,17 @@ test('Work Focus demo isolates devices, requires consent and the assigned app li
     const disconnected = (await first.details()).workFocusDemo;
     assert.ok(disconnected.permissionLostAt);
     assert.equal(disconnected.optedIn, false);
+    assert.equal(disconnected.permissionCheckAvailable, true);
+    assert.equal(disconnected.backgroundPushReady, false);
     assert.equal(disconnected.state, 'canceled');
     assert.equal((await first.send(true)).status, 409);
     assert.equal((await first.send(false)).status, 409);
+
+    const wakesBeforeCheck = backgroundWakes.length;
+    assert.deepEqual((await first.checkPermission()).data, { outcome: 'requested' });
+    assert.deepEqual((await first.checkPermission()).data, { outcome: 'recent' });
+    assert.deepEqual(backgroundWakes.slice(wakesBeforeCheck), [{ token: appPushToken, alerts: false }]);
+    assert.equal((await first.details()).workFocusDemo.permissionLostAt, disconnected.permissionLostAt);
 
     const fleet = async () => (await api('GET', '/api/admin/devices', null, admin)).data;
     const fleetWarning = (await fleet()).find(row => row.id === first.id);
@@ -143,6 +153,8 @@ test('Work Focus demo isolates devices, requires consent and the assigned app li
 
     await first.checkIn({ ...consoleReport, fromNotification: true });
     await first.checkIn({ state: 'off' });
+    const agentWithoutLockdown = await first.checkIn();
+    assert.equal(agentWithoutLockdown.workFocusDemoAvailable, true);
     assert.equal((await first.details()).workFocusDemo.permissionLostAt, disconnected.permissionLostAt);
     await first.checkIn({ ...consoleReport, demoConsent: randomUUID() });
     await first.checkIn({ ...consoleReport, fromNotification: true });

@@ -802,6 +802,15 @@
                 return queueAppCommand(id, { action: 'workFocusDemo', enabled: enabled }).then(function () { return show(id, false); });
             });
         };
+        vm.checkScreenTimeAccess = function () {
+            var id = vm.device.deviceID;
+            return run(function () {
+                return queueAppCommand(id, { action: 'workFocusCheck' }).then(function (receipt) {
+                    vm.notice = receipt.outcome === 'recent' ? 'A Screen Time check was already requested.' : 'Screen Time check sent.';
+                    return refresh().then(function () { return show(id, false); });
+                });
+            });
+        };
         function pendingFleetDevice() {
             if (closed || !vm.device) return;
             if (vm.tab === 'commands' && vm.device.enrollment !== 'retired' &&
