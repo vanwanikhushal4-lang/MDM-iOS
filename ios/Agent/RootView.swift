@@ -320,7 +320,7 @@ struct WorkspaceView: View {
                                     Circle().fill(Palette.rust).frame(width: 6, height: 6).offset(x: 3, y: -2)
                                 }
                             }
-                        Text(item == .apps ? (model.status?.isAgentOnly == true ? "Work links" : "Work apps") : item.rawValue)
+                        Text(tabTitle(item))
                             .font(.subheadline.weight(.semibold))
                             .lineLimit(1)
                             .minimumScaleFactor(0.8)
@@ -338,6 +338,7 @@ struct WorkspaceView: View {
                 .buttonStyle(TouchStyle())
                 .accessibilityAddTraits(tab == item ? .isSelected : [])
                 .accessibilityIdentifier("tab-" + item.rawValue.lowercased())
+                .accessibilityLabel(item == .apps && hasWorkMail ? "Work apps" : tabTitle(item))
                 .accessibilityValue(item == .inbox && (model.status?.unread ?? 0) > 0
                                     ? "\(model.status?.unread ?? 0) unread" : "")
             }
@@ -351,5 +352,11 @@ struct WorkspaceView: View {
         .padding(.bottom, 4)
         .frame(maxWidth: .infinity)
         .background(Palette.canvas.opacity(0.97))
+    }
+
+    private func tabTitle(_ item: WorkspaceTab) -> String {
+        guard item == .apps else { return item.rawValue }
+        if model.status?.isAgentOnly == true { return "Work links" }
+        return hasWorkMail ? "Apps" : "Work apps"
     }
 }
