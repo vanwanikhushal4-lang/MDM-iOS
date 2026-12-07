@@ -1,5 +1,9 @@
+import { createHash } from 'node:crypto';
+
 const bundleID = /^[a-z0-9-]+(?:\.[a-z0-9-]+)+$/;
 const artworkHost = /^is[0-9]+(?:-ssl)?\.mzstatic\.com$/;
+const artworkTypes = new Set(['image/jpeg', 'image/png', 'image/webp']);
+const maxArtworkBytes = 128 * 1024;
 const cacheLifetime = 24 * 60 * 60_000;
 const missingLifetime = 60 * 60_000;
 const retryDelay = 60_000;
@@ -70,6 +74,58 @@ export function appArtwork(lookup = fetch, country = 'us') {
     }
     if (!loading && pending.size) void load();
     return { appIcons: icons, appIconsLoading, appStoreDetails };
+  };
+}
+
+export function workAppArtwork(transport = fetch) {
+  const entries = new Map();
+  let downloads = 0;
+
+  async function download(url) {
+    const response = await transport(url, { signal: AbortSignal.timeout(5000), redirect: 'error' });
+    const type = response.headers.get('content-type')?.split(';', 1)[0];
+    if (!response.ok || !artworkTypes.has(type) || !response.body ||
+        Number(response.headers.get('content-length')) > maxArtworkBytes) {
+      await response.body?.cancel();
+      return null;
+    }
+    const chunks = [];
+    let size = 0;
+    for await (const chunk of response.body) {
+      size += chunk.length;
+      if (size > maxArtworkBytes) return null;
+      chunks.push(chunk);
+    }
+    return size ? { type, bytes: Buffer.concat(chunks, size) } : null;
+  }
+
+  return {
+    path(source) {
+      const url = artworkURL(source);
+      if (!url) return null;
+      const key = createHash('sha256').update(url).digest('hex');
+      const entry = entries.get(key) ?? { url };
+      entries.delete(key);
+      entries.set(key, entry);
+      if (entries.size > 256) entries.delete(entries.keys().next().value);
+      return `/work-app-icons/${key}`;
+    },
+    async get(key) {
+      const entry = entries.get(key);
+      if (!entry) return null;
+      if (entry.image) return entry.image;
+      if (entry.pending) return entry.pending;
+      if (downloads >= 8) return null;
+      downloads++;
+      entry.pending = download(entry.url).then(image => {
+        entry.image = image;
+        return image;
+      }).catch(() => null).finally(() => {
+        entry.pending = null;
+        downloads--;
+      });
+      return entry.pending;
+    },
   };
 }
 

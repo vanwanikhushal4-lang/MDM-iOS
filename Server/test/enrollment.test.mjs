@@ -12,11 +12,22 @@ test('Safari enrollment issues one signed profile and enrolls without an agent',
   const dir = mkdtempSync(join(tmpdir(), 'velox-safari-enrollment-'));
   const directBundle = 'com.example.calendar';
   const lookupBundle = 'com.example.reader';
+  const notesIcon = 'https://is1-ssl.mzstatic.com/image/thumb/notes/100x100.png';
+  const readerIcon = 'https://is1-ssl.mzstatic.com/image/thumb/reader/100x100.png';
+  const iconBytes = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a30kAAAAASUVORK5CYII=', 'base64');
+  const iconDownloads = [];
   const { config, api, server, store, pump, wakes } = await lab(dir, 0, { includeServerTrustCA: true,
-    appArtworkFetch: async () => ({ ok: true, json: async () => ({ results: [
-      { bundleId: directBundle, trackId: 2468, trackName: 'Console Notes' },
-      { bundleId: lookupBundle, trackId: 1357, trackName: 'Console Reader' },
-    ] }) }),
+    appArtworkFetch: async (url, options) => {
+      if ([notesIcon, readerIcon].includes(String(url))) {
+        assert.equal(options.redirect, 'error');
+        iconDownloads.push(String(url));
+        return new Response(iconBytes, { headers: { 'Content-Type': 'image/png' } });
+      }
+      return Response.json({ results: [
+        { bundleId: directBundle, trackId: 2468, trackName: 'Console Notes', artworkUrl100: notesIcon },
+        { bundleId: lookupBundle, trackId: 1357, trackName: 'Console Reader', artworkUrl100: readerIcon },
+      ] });
+    },
   });
   t.after(async () => {
     await new Promise(resolve => server.close(resolve));
@@ -148,8 +159,9 @@ test('Safari enrollment issues one signed profile and enrolls without an agent',
     const agentStatus = await api('GET', '/api/agent/status', null, reader);
     assert.equal(agentStatus.status, 200);
     assert.equal(agentStatus.data.installedApps, undefined);
-    assert.deepEqual(agentStatus.data.installedWorkApps, consoleApps);
-    return consoleApps;
+    const agentApps = agentStatus.data.installedWorkApps;
+    assert.deepEqual(agentApps.map(({ iconURL, ...app }) => app), consoleApps.map(({ iconURL, ...app }) => app));
+    return agentApps;
   };
   assert.deepEqual(await readWorkApps(), []);
 
@@ -168,7 +180,24 @@ test('Safari enrollment issues one signed profile and enrolls without an agent',
   await ack(item, { ManagedApplicationList: confirmed });
   // The first read starts the App Store lookup for the receipt without a bundle ID.
   await api('GET', pathForDevice, null, admin);
-  assert.deepEqual((await readWorkApps()).map(app => app.bundleID).sort(), [directBundle, lookupBundle]);
+  const appsWithIcons = await readWorkApps();
+  assert.deepEqual(appsWithIcons.map(app => app.bundleID).sort(), [directBundle, lookupBundle]);
+  assert.notEqual(appsWithIcons[0].iconURL, appsWithIcons[1].iconURL);
+  assert.equal((await api('GET', '/work-app-icons/' + '0'.repeat(64))).status, 404);
+  assert.deepEqual(iconDownloads, []);
+  for (const app of appsWithIcons) {
+    const url = new URL(app.iconURL);
+    assert.equal(url.origin, config.base);
+    assert.match(url.pathname, /^\/work-app-icons\/[a-f0-9]{64}$/);
+    const replies = await Promise.all([api('GET', url.pathname), api('GET', url.pathname)]);
+    for (const reply of replies) {
+      assert.equal(reply.status, 200);
+      assert.equal(reply.headers['content-type'], 'image/png');
+      assert.deepEqual(reply.data, iconBytes);
+    }
+    assert.equal((await api('GET', url.pathname + '?url=https://example.com/file')).status, 404);
+  }
+  assert.deepEqual([...iconDownloads].sort(), [notesIcon, readerIcon]);
 
   await command({ action: 'apps' });
   await ack((await idle()).data, { ManagedApplicationList: { ...confirmed, [directBundle]: { Status: 'ManagedButUninstalled' } } });

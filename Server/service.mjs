@@ -8,7 +8,7 @@ import { automatedEnrollment } from './automated-enrollment.mjs';
 import { userEnrollment } from './user-enrollment.mjs';
 import { appLicenses } from './app-licenses.mjs';
 import { fleetPolicies } from './fleet-policies.mjs';
-import { appArtwork, appStoreSearch } from './app-artwork.mjs';
+import { appArtwork, appStoreSearch, workAppArtwork } from './app-artwork.mjs';
 import { declarativeApps, supportsDeclarativeApps } from './declarative-apps.mjs';
 
 const statusValues = new Set(['Idle', 'Acknowledged', 'Error', 'CommandFormatError', 'NotNow']);
@@ -147,6 +147,7 @@ export function createService(config) {
   const byod = agentOnly ? null : userEnrollment(config, store);
   const licenses = agentOnly ? null : appLicenses(config.appsBooks, store);
   const iconsFor = appArtwork(config.appArtworkFetch, config.appStoreCountry);
+  const workAppIcons = workAppArtwork(config.appArtworkFetch);
   const searchStore = appStoreSearch(config.appArtworkFetch, config.appStoreCountry);
   const managedApps = declarativeApps(store);
   const userForDevice = db.prepare('SELECT * FROM user_enrollments WHERE device = ?');
@@ -492,7 +493,9 @@ export function createService(config) {
       const name = appStoreDetails[key]?.name ?? required.get(bundleID)?.name ??
         installedApps?.find(app => app.bundleID === bundleID)?.name ?? entry?.name ?? assigned?.name ?? bundleID;
       const openURL = assigned?.openURL ?? entry?.openURL;
-      const iconURL = appIcons[key];
+      const appStoreIcon = appIcons[key];
+      const iconPath = !internal && appStoreIcon ? workAppIcons.path(appStoreIcon) : null;
+      const iconURL = iconPath ? config.base + iconPath : appStoreIcon;
       return { bundleID, name, ...(openURL ? { openURL } : {}), ...(iconURL ? { iconURL } : {}) };
     }).sort((a, b) => a.name.localeCompare(b.name) || a.bundleID.localeCompare(b.bundleID));
     return {
@@ -1291,6 +1294,16 @@ export function createService(config) {
       const url = new URL(req.url, config.base);
       const path = url.pathname;
       if (path === '/health' && req.method === 'GET') return send(res, 200, { status: 'ok' });
+      const workAppIcon = path.match(/^\/work-app-icons\/([a-f0-9]{64})$/)?.[1];
+      if (!agentOnly && req.method === 'GET' && workAppIcon && !url.search) {
+        const image = await workAppIcons.get(workAppIcon);
+        requireValue(image, 'Work app icon unavailable.', 404);
+        res.writeHead(200, {
+          'Content-Type': image.type, 'Content-Length': image.bytes.length,
+          'Cache-Control': 'public, max-age=3600', 'X-Content-Type-Options': 'nosniff',
+        });
+        return res.end(image.bytes);
+      }
       if (path === '/enroll' && req.method === 'GET') {
         if (!agentOnly) return enrollmentPage(url.searchParams.get('code'), res);
         return send(res, 200, 'Open Velox MDM on your iPhone or iPad and paste the complete enrollment link provided by IT.',
