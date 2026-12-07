@@ -117,145 +117,85 @@ struct OverviewView: View {
     }
 }
 
-struct CatalogView: View {
+struct WorkAppsView: View {
+    let apps: [InstalledWorkApp]?
+    @Environment(\.accessibilityReduceMotion) private var reduced
+
+    var body: some View {
+        Group {
+            if let apps, !apps.isEmpty {
+                InstalledWorkAppsGrid(apps: apps)
+            } else {
+                VStack(alignment: .leading, spacing: 13) {
+                    SectionTitle(title: "Work apps")
+                    if apps == nil {
+                        EmptyTile(icon: "arrow.trianglehead.clockwise.rotate.90", title: "Work apps unavailable",
+                                  description: "Ask your organization to update the management service.")
+                    } else {
+                        EmptyTile(icon: "square.grid.2x2", title: "No work apps installed",
+                                  description: "Apps installed by your organization will appear here.")
+                    }
+                }
+            }
+        }
+        .transition(reduced ? .identity : .opacity.combined(with: .offset(y: 8)))
+        .animation(reduced ? nil : .spring(response: 0.42, dampingFraction: 0.86), value: apps)
+    }
+}
+
+struct WorkLinksView: View {
     let model: AgentModel
     let device: DeviceStatus
     @Environment(\.openURL) private var openURL
     @Environment(\.accessibilityReduceMotion) private var reduced
-    @State private var failure: String?
-
-    private var assignedApps: [WorkApp] { device.assignedWorkApps ?? [] }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 13) {
-            if assignedApps.isEmpty {
-                SectionTitle(title: device.isAgentOnly ? "Work links" : "Work apps")
+            SectionTitle(title: "Work links")
+            if !device.workAccessEnabled {
+                EmptyTile(icon: "lock.shield", title: "Work access paused by IT",
+                          description: "Your work links will return when IT restores access.")
+            } else if device.catalog.isEmpty {
+                EmptyTile(icon: "link", title: "No work links assigned",
+                          description: "Links from your organization will appear here.")
             } else {
-                AssignedWorkAppsView(apps: assignedApps)
-            }
-            if let failure { InlineError(text: failure) }
-            if let policy = device.workApps {
-                Text(policyMessage(policy))
-                    .font(.subheadline).foregroundStyle(Palette.secondary)
-                    .contentTransition(.opacity)
-                ForEach(policy.apps) { app in
+                ForEach(device.catalog) { link in
                     Tile {
                         HStack(spacing: 12) {
-                            Label(app.name, systemImage: "app.dashed").font(.headline)
+                            TileIcon(name: "link")
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text(link.name).font(.headline).foregroundStyle(Palette.ink)
+                                if let subtitle = link.subtitle {
+                                    Text(subtitle).font(.subheadline).foregroundStyle(Palette.secondary)
+                                }
+                            }
                             Spacer(minLength: 5)
-                            if let assignment = device.catalog.first(where: { $0.bundleID == app.id }) {
-                                action(assignment)
-                            } else if let url = app.openURL, url.scheme == "https" {
-                                Button("Open") { openURL(url) }.buttonStyle(PillStyle())
-                            }
-                        }
-                        .foregroundStyle(Palette.ink)
-                    }
-                    .transition(reduced ? .identity : .opacity.combined(with: .offset(y: 10)))
-                }
-            }
-            Group {
-                if device.isAgentOnly && !device.workAccessEnabled {
-                    EmptyTile(icon: "lock.shield", title: "Work access paused by IT",
-                              description: "Your work links will return when IT restores access.")
-                } else if device.isAgentOnly || device.workApps == nil {
-                    if device.catalog.isEmpty && assignedApps.isEmpty {
-                        EmptyTile(icon: "square.grid.2x2",
-                                  title: device.isAgentOnly ? "No work links assigned" : "No apps assigned",
-                                  description: "Assignments from your organization will appear here.")
-                    }
-                    ForEach(device.catalog) { app in
-                        Tile {
-                            ViewThatFits(in: .horizontal) {
-                                HStack(spacing: 12) {
-                                    appInfo(app)
-                                    Spacer(minLength: 5)
-                                    action(app)
-                                }
-                                VStack(alignment: .leading, spacing: 12) {
-                                    appInfo(app)
-                                    action(app)
-                                }
+                            if let url = link.openURL, url.scheme == "https" {
+                                Button("Open") {
+                                    if model.status?.workAccessEnabled == true { openURL(url) }
+                                }.buttonStyle(PillStyle())
                             }
                         }
                     }
                 }
             }
-            .transition(reduced ? .identity : .opacity.combined(with: .offset(y: 10)))
         }
-        .animation(reduced ? nil : .spring(response: 0.35, dampingFraction: 0.85), value: model.installRequests)
         .animation(reduced ? nil : .spring(response: 0.42, dampingFraction: 0.85), value: device.workAccessEnabled)
-        .animation(reduced ? nil : .spring(response: 0.42, dampingFraction: 0.85), value: device.workApps?.apps)
-        .animation(reduced ? nil : .spring(response: 0.44, dampingFraction: 0.84), value: assignedApps)
-        .animation(reduced ? nil : .easeInOut(duration: 0.22), value: device.workApps?.state)
-    }
-
-    private func policyMessage(_ policy: WorkAppsPolicy) -> String {
-        switch policy.state {
-        case "active": "App restrictions active. Only work apps and essential system apps are available."
-        case "off": "App restrictions are off."
-        case "rejected": "iOS couldn’t apply the latest policy."
-        default: policy.restricted ? "Waiting for iOS to apply the work app restriction." :
-            "Waiting for iOS to remove the work app restriction."
-        }
-    }
-
-    private func appInfo(_ app: CatalogApp) -> some View {
-        HStack(spacing: 12) {
-            TileIcon(name: "app.dashed")
-            VStack(alignment: .leading, spacing: 3) {
-                Text(app.name).font(.headline).foregroundStyle(Palette.ink)
-                if let subtitle = app.subtitle {
-                    Text(subtitle).font(.subheadline).foregroundStyle(Palette.secondary)
-                }
-                if !device.isAgentOnly {
-                    Text(app.statusLabel).font(.footnote.weight(.medium)).foregroundStyle(Palette.green)
-                }
-            }
-        }
-    }
-
-    @ViewBuilder private func action(_ app: CatalogApp) -> some View {
-        if app.isManaged || device.isAgentOnly {
-            if let url = app.openURL, url.scheme == "https" {
-                Button("Open") {
-                    if model.status?.workAccessEnabled == true { openURL(url) }
-                }.buttonStyle(PillStyle())
-            }
-        } else if model.installRequests.contains(app.id) || app.isProcessing {
-            Text(model.installRequests.contains(app.id) ? "Requesting" : app.statusLabel)
-                .font(.footnote.weight(.semibold)).foregroundStyle(Palette.green)
-                .contentTransition(.opacity)
-        } else {
-            Button("Install") {
-                Task {
-                    failure = nil
-                    do {
-                        try await model.install(app)
-                        await model.refresh(showError: false)
-                    } catch {
-                        failure = error.localizedDescription
-                    }
-                }
-            }
-            .buttonStyle(PillStyle())
-            .accessibilityLabel("Install \(app.name)")
-        }
     }
 }
 
-private struct AssignedWorkAppsView: View {
-    let apps: [WorkApp]
+private struct InstalledWorkAppsGrid: View {
+    let apps: [InstalledWorkApp]
     @Environment(\.dynamicTypeSize) private var textSize
     @Environment(\.accessibilityReduceMotion) private var reduced
-    @State private var failedApp: WorkApp?
+    @State private var failedApp: InstalledWorkApp?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack {
                 Text("Work apps").font(.title2.weight(.semibold)).accessibilityAddTraits(.isHeader)
                 Spacer()
-                Text("\(apps.count) apps")
+                Text(apps.count == 1 ? "1 app" : "\(apps.count) apps")
                     .font(.subheadline.monospacedDigit())
                     .foregroundStyle(Palette.secondary)
                     .contentTransition(reduced ? .identity : .numericText())
@@ -279,7 +219,7 @@ private struct AssignedWorkAppsView: View {
                         }
                     }
                     .transition(reduced ? .identity : .opacity.combined(with: .offset(y: 6)))
-                    .accessibilityIdentifier("assigned-work-app-\(app.id)")
+                    .accessibilityIdentifier("installed-work-app-\(app.id)")
                 }
             }
         }
@@ -293,18 +233,26 @@ private struct AssignedWorkAppsView: View {
         }
     }
 
-    private func appIcon(_ app: WorkApp) -> some View {
+    private func appIcon(_ app: InstalledWorkApp) -> some View {
         VStack(spacing: 6) {
-            if let icon = UIImage(named: "work-app-" + app.id.lowercased()) {
-                Image(uiImage: icon)
-                    .resizable().scaledToFit()
-                    .frame(width: 53, height: 53)
-                    .clipShape(RoundedRectangle(cornerRadius: 13))
-                    .accessibilityHidden(true)
-            } else {
-                TileIcon(name: "app")
-                    .frame(height: 53)
+            Group {
+                if let icon = UIImage(named: "work-app-" + app.bundleID.lowercased()) {
+                    Image(uiImage: icon).resizable().scaledToFit()
+                } else if let url = app.iconURL, url.scheme == "https" {
+                    AsyncImage(url: url, transaction: Transaction(animation: reduced ? nil : .easeOut(duration: 0.2))) { phase in
+                        if let image = phase.image {
+                            image.resizable().scaledToFit().transition(reduced ? .identity : .opacity)
+                        } else {
+                            TileIcon(name: "app")
+                        }
+                    }
+                } else {
+                    TileIcon(name: "app")
+                }
             }
+            .frame(width: 53, height: 53)
+            .clipShape(RoundedRectangle(cornerRadius: 13))
+            .accessibilityHidden(true)
             Text(app.name)
                 .font(.footnote.weight(.medium))
                 .multilineTextAlignment(.center)
@@ -322,7 +270,7 @@ private struct AssignedWorkAppsView: View {
         "com.apple.shortcuts": "shortcuts://",
     ]
 
-    private func launchTarget(_ app: WorkApp) -> URL? {
+    private func launchTarget(_ app: InstalledWorkApp) -> URL? {
         if let link = Self.appLinks[app.id.lowercased()] { return URL(string: link) }
         return app.openURL?.scheme == "https" ? app.openURL : nil
     }

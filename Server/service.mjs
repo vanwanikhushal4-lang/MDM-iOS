@@ -153,6 +153,8 @@ export function createService(config) {
   const workAccessForDevice = db.prepare(`SELECT w.enabled, w.command AS commandID, c.state
     FROM agent_work_access w JOIN commands c ON c.id = w.command WHERE w.device = ?`);
   const appAccessForDevice = db.prepare('SELECT policy, token, updated, observed FROM app_access WHERE device = ?');
+  const lastManagedAppsReport = db.prepare(`SELECT MAX(json_extract(response, '$.receivedAt')) AS observed
+    FROM commands WHERE device = ? AND action = 'apps' AND state = 'acknowledged'`);
   const installReceipts = db.prepare(`SELECT response FROM commands WHERE device = ? AND state = 'acknowledged'
     AND (action = 'installApp' OR action LIKE 'licensedInstall:%' OR action LIKE 'catalog:%')
     AND json_extract(response, '$.app.operation') = 'install'`);
@@ -451,6 +453,56 @@ export function createService(config) {
     }));
   }
 
+  function installedWorkAppStatus(device, user, catalog, assignedApps, appStates, internal) {
+    if (!internal && (agentOnly || device.phase !== 'enrolled')) return { installedWorkApps: [] };
+    const installed = !user && installedAppsForDevice.get(device.id);
+    const installedApps = json(installed?.apps);
+    const managedAppsReportedAt = device.apps && lastManagedAppsReport.get(device.id).observed;
+    const declarativeApps = managedApps.view(managedApps.rows(device.id));
+    const required = new Map(declarativeApps.filter(app => app.payload && app.configurationState === 'active' &&
+      app.status?.state === 'managed').map(app => [app.bundleID, app.status]));
+    const receipts = !agentOnly && device.phase === 'enrolled'
+      ? installReceipts.all(device.id).map(({ response }) => JSON.parse(response)) : [];
+    const confirmed = new Set(Object.keys(appStates).filter(bundle => appStates[bundle].Status === 'Managed'));
+    for (const bundle of required.keys()) confirmed.add(bundle);
+    for (const app of declarativeApps) {
+      if (app.status?.state === 'removed') confirmed.delete(app.bundleID);
+    }
+
+    const artworkIDs = !agentOnly && device.phase === 'enrolled' ? [
+      ...(internal ? (installedApps || []).filter(app => app.storeApp || app.deviceLicensed).map(app => app.bundleID) : []),
+      ...(internal ? catalog.filter(app => app.storeID).map(app => app.bundleID) : []),
+      ...(internal && user ? [chromeBundle, outlookBundle] : []),
+      ...receipts.map(receipt => receipt.app.bundleID).filter(Boolean),
+      ...(receipts.some(({ app }) => !app.bundleID && app.storeID) ? confirmed : []),
+    ] : [];
+    const { appIcons, appIconsLoading, appStoreDetails } = iconsFor(artworkIDs);
+    const byStoreID = new Map([...confirmed].map(bundle => [appStoreDetails[bundle.toLowerCase()]?.storeID, bundle]));
+    const matched = new Set();
+    for (const receipt of receipts) {
+      const bundle = receipt.app.bundleID ?? (receipt.app.storeID && byStoreID.get(receipt.app.storeID));
+      if (!bundle || bundle.toLowerCase() === veloxAppID || !confirmed.has(bundle)) continue;
+      const observed = required.get(bundle)?.observed ?? managedAppsReportedAt;
+      if (observed && observed >= receipt.receivedAt) matched.add(bundle);
+    }
+    const installedWorkApps = [...matched].map(bundleID => {
+      const key = bundleID.toLowerCase();
+      const entry = catalog.find(app => app.bundleID.toLowerCase() === key);
+      const assigned = assignedApps.find(app => app.id.toLowerCase() === key);
+      const name = appStoreDetails[key]?.name ?? required.get(bundleID)?.name ??
+        installedApps?.find(app => app.bundleID === bundleID)?.name ?? entry?.name ?? assigned?.name ?? bundleID;
+      const openURL = assigned?.openURL ?? entry?.openURL;
+      const iconURL = appIcons[key];
+      return { bundleID, name, ...(openURL ? { openURL } : {}), ...(iconURL ? { iconURL } : {}) };
+    }).sort((a, b) => a.name.localeCompare(b.name) || a.bundleID.localeCompare(b.bundleID));
+    return {
+      installedWorkApps,
+      ...(internal ? { appIcons, appIconsLoading, managedAppsReportedAt, declarativeApps,
+        ...(!user ? { installedApps, lastAppInventory: installed?.observed ?? null } : {}),
+      } : {}),
+    };
+  }
+
   function publicStatus(device, internal = false) {
     const user = userForDevice.get(device.id);
     const content = db.prepare('SELECT * FROM content WHERE device = ?').get(device.id);
@@ -458,6 +510,7 @@ export function createService(config) {
     const security = json(device.security, {});
     const profiles = json(device.profiles, []);
     const appStates = json(device.apps, {});
+    const catalog = json(content?.catalog, []);
     const visible = internal || device.phase !== 'retired';
     const workAccess = device.phase === 'paired' && workAccessForDevice.get(device.id);
     const showWork = visible && (internal || workAccess?.enabled !== 0);
@@ -491,7 +544,8 @@ export function createService(config) {
       ...(agentOnly ? { agentOnly: true, workAccess: workAccess ? {
         enabled: Boolean(workAccess.enabled), commandID: workAccess.commandID, state: workAccess.state,
       } : null } : {}),
-      catalog: showWork ? json(content?.catalog, []).map(app => {
+      ...installedWorkAppStatus(device, user, catalog, assignedApps, appStates, internal),
+      catalog: showWork ? catalog.map(app => {
         const command = db.prepare('SELECT state FROM commands WHERE device = ? AND action = ? ORDER BY rowid DESC LIMIT 1')
           .get(device.id, 'catalog:' + app.id);
         const inQueue = command && ['queued', 'sent', 'deferred'].includes(command.state);
@@ -966,8 +1020,6 @@ export function createService(config) {
       const commands = db.prepare(`SELECT id,action,state,created,response FROM commands WHERE device = ?
         AND (? = 0 OR action = 'agentWorkAccess') ORDER BY rowid DESC LIMIT 100`)
         .all(id, Number(agentOnly)).map(item => ({ ...item, response: json(item.response) }));
-      const managedAppsReportedAt = device.apps && db.prepare(`SELECT MAX(json_extract(response, '$.receivedAt')) AS observed
-        FROM commands WHERE device = ? AND action = 'apps' AND state = 'acknowledged'`).get(id).observed;
       const sharing = user && db.prepare(`SELECT policy.settings, command.state FROM work_data_policies AS policy
         JOIN commands AS command ON command.id = policy.command WHERE policy.device = ?`).get(id);
       const workAppSettings = db.prepare(`SELECT policy.bundle, policy.settings, command.state FROM managed_app_configurations AS policy
@@ -980,40 +1032,7 @@ export function createService(config) {
               blockedSites: Array.isArray(settings.URLBlocklist) ? settings.URLBlocklist : [],
             } : { workAccount: typeof settings.IntuneMAMUPN === 'string' ? settings.IntuneMAMUPN : '' }) };
         });
-      const installed = !user && installedAppsForDevice.get(id);
-      const installedApps = json(installed?.apps);
       const deviceStatus = publicStatus(device, true);
-      const managed = Object.entries(json(device.apps, {}))
-        .filter(([, app]) => app.Status === 'Managed').map(([bundle]) => bundle);
-      const declarativeApps = managedApps.view(managedApps.rows(id));
-      const required = new Map(declarativeApps.filter(app => app.payload && app.configurationState === 'active' &&
-        app.status?.state === 'managed').map(app => [app.bundleID, app.status]));
-      const receipts = !agentOnly && device.phase === 'enrolled'
-        ? installReceipts.all(id).map(({ response }) => JSON.parse(response)) : [];
-      const confirmedBundles = new Set([...managed, ...required.keys()]);
-      for (const app of declarativeApps) {
-        if (app.status?.state === 'removed') confirmedBundles.delete(app.bundleID);
-      }
-      const artworkIDs = !agentOnly && device.phase === 'enrolled' ? [
-        ...(installedApps || []).filter(app => app.storeApp || app.deviceLicensed).map(app => app.bundleID),
-        ...deviceStatus.catalog.filter(app => app.storeID).map(app => app.bundleID),
-        ...(user ? [chromeBundle, outlookBundle] : []),
-        ...receipts.map(receipt => receipt.app.bundleID).filter(Boolean),
-        ...(receipts.some(({ app }) => !app.bundleID && app.storeID) ? confirmedBundles : []),
-      ] : [];
-      const { appIcons, appIconsLoading, appStoreDetails } = iconsFor(artworkIDs);
-      const confirmedInstalls = new Set();
-      const byStoreID = new Map([...confirmedBundles].map(bundle => [appStoreDetails[bundle.toLowerCase()]?.storeID, bundle]));
-      for (const receipt of receipts) {
-        const bundle = receipt.app.bundleID ?? (receipt.app.storeID && byStoreID.get(receipt.app.storeID));
-        if (!bundle || bundle.toLowerCase() === veloxAppID || !confirmedBundles.has(bundle)) continue;
-        const observed = required.get(bundle)?.observed ?? managedAppsReportedAt;
-        if (observed && observed >= receipt.receivedAt) confirmedInstalls.add(bundle);
-      }
-      const installedWorkApps = [...confirmedInstalls].map(bundleID => ({
-        bundleID, name: appStoreDetails[bundleID.toLowerCase()]?.name ?? required.get(bundleID)?.name ??
-          installedApps?.find(app => app.bundleID === bundleID)?.name,
-      }));
       const certificates = db.prepare('SELECT observed, certificates FROM managed_certificate_inventory WHERE device = ?').get(id);
       const inventory = json(device.inventory, {});
       const simulator = isSimulator(device.udid, inventory);
@@ -1029,8 +1048,7 @@ export function createService(config) {
       const simulatorRestrictions = simulatorCatalog && db.prepare(`SELECT response FROM commands WHERE device = ?
         AND action = 'effectiveRestrictions' AND state = 'acknowledged' ORDER BY rowid DESC LIMIT 1`).get(id);
       return send(res, 200, {
-        ...deviceStatus, appIcons, appIconsLoading, installedWorkApps, inventory: json(device.inventory), security: json(device.security), apps: json(device.apps),
-        managedAppsReportedAt,
+        ...deviceStatus, inventory: json(device.inventory), security: json(device.security), apps: json(device.apps),
         profiles: json(device.profiles), reported: json(device.reported), lastAgent: device.last_agent,
         lastMdmPush: lastMdmPush || null,
         workAppSettings,
@@ -1044,11 +1062,9 @@ export function createService(config) {
           })),
           appAccessState,
         } : {}),
-        ...(!user ? { installedApps, lastAppInventory: installed?.observed ?? null } : {}),
         managedCertificates: certificates ? { observed: certificates.observed, items: json(certificates.certificates) } : null,
         appLicensing: !!licenses && !user && !simulator,
         declarativeAppsAvailable: !agentOnly && !simulator && supportsDeclarativeApps(inventory.OSVersion),
-        declarativeApps,
         ...(simulator ? { simulator: true } : {}),
         ...(simulatorCatalog ? {
           simulatorApps: simulatorCatalog,

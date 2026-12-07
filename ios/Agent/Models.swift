@@ -63,10 +63,13 @@ struct WorkApp: Identifiable, Codable, Equatable, Sendable {
     let openURL: URL?
 }
 
-struct WorkAppsPolicy: Codable, Sendable {
-    let apps: [WorkApp]
-    let restricted: Bool
-    let state: String
+struct InstalledWorkApp: Identifiable, Codable, Equatable, Sendable {
+    let bundleID: String
+    let name: String
+    let openURL: URL?
+    let iconURL: URL?
+
+    var id: String { bundleID }
 }
 
 struct DeviceStatus: Codable, Sendable {
@@ -81,7 +84,7 @@ struct DeviceStatus: Codable, Sendable {
     let enrollmentType: String?
     let agentOnly: Bool?
     let workAccess: WorkAccess?
-    let workApps: WorkAppsPolicy?
+    let installedWorkApps: [InstalledWorkApp]?
     let assignedWorkApps: [WorkApp]?
     let workAppRevision: String?
 #if VELOX_WORK_FOCUS
@@ -113,30 +116,8 @@ struct DeviceStatus: Codable, Sendable {
 struct CatalogApp: Identifiable, Codable, Sendable {
     let id: String
     let name: String
-    let bundleID: String
     let subtitle: String?
     let openURL: URL?
-    let state: String?
-
-    var isManaged: Bool { state == "Managed" }
-
-    var statusLabel: String {
-        switch state {
-        case "Managed": "Managed"
-        case "Queued": "Queued"
-        case "Installing", "Updating": "Installing"
-        case "Prompting", "PromptingForManagement", "PromptingForUpdate": "Approval required"
-        case "UserRejected": "Declined"
-        case "Failed": "Install failed"
-        case "NeedsRedemption": "License needed"
-        case "ManagedButUninstalled": "Removed"
-        default: "Available"
-        }
-    }
-
-    var isProcessing: Bool {
-        ["Queued", "Installing", "Updating", "Prompting", "PromptingForManagement", "PromptingForUpdate"].contains(state ?? "")
-    }
 }
 
 struct ResourceLink: Codable, Sendable {

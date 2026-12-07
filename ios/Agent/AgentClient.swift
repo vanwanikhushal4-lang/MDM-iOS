@@ -76,7 +76,6 @@ final class AgentTransportDelegate: NSObject, URLSessionTaskDelegate, Sendable {
 actor AgentClient {
     private struct ServerError: Decodable { let error: String }
     private struct Empty: Encodable {}
-    private struct CommandReceipt: Decodable { let commandID: String }
     private struct EnrollmentRequest: Encodable { let code: String }
     private struct WorkAccessReceipt: Encodable { let commandID: String; let enabled: Bool }
     private struct ReplyRequest: Encodable { let id: String; let body: String }
@@ -122,12 +121,6 @@ actor AgentClient {
 
     func share(_ location: LocationReport, session: Session) async throws -> DeviceStatus {
         try await request(base: session.server, path: "location", token: session.token, body: location)
-    }
-
-    func install(_ app: CatalogApp, session: Session) async throws {
-        let _: CommandReceipt = try await request(
-            base: session.server, path: "apps/\(app.id)/install", token: session.token, body: Empty()
-        )
     }
 
     private func request<Body: Encodable, Result: Decodable>(

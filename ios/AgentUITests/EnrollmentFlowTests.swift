@@ -2,49 +2,6 @@ import XCTest
 
 final class EnrollmentFlowTests: XCTestCase {
 #if VELOX_WORK_FOCUS
-#if !targetEnvironment(simulator)
-    @MainActor func testEnrolledDemoAppsLaunchDirectly() throws {
-        guard ProcessInfo.processInfo.environment["VELOX_QA_LIVE_WORK_APPS"] == "1" else {
-            throw XCTSkip("This check uses an enrolled test iPhone with the six demo apps assigned.")
-        }
-        let app = XCUIApplication()
-        app.launch()
-        let routes = [
-            ("Calendar", "com.apple.mobilecal"),
-            ("Files", "com.apple.DocumentsApp"),
-            ("Mail", "com.apple.mobilemail"),
-            ("Notes", "com.apple.mobilenotes"),
-            ("Reminders", "com.apple.reminders"),
-            ("Shortcuts", "com.apple.shortcuts"),
-        ]
-        XCTAssertTrue(app.staticTexts["6 apps"].waitForExistence(timeout: 12))
-        XCTAssertFalse(app.buttons["Lockdown Mode"].exists)
-        capture("Six work apps")
-        app.buttons["tab-device"].tap()
-        XCTAssertTrue(app.staticTexts["Device status"].waitForExistence(timeout: 6))
-        for _ in 0..<3 { app.swipeUp() }
-        XCTAssertFalse(app.buttons["Lockdown Mode"].exists)
-        app.buttons["tab-apps"].tap()
-        XCTAssertTrue(app.staticTexts["6 apps"].waitForExistence(timeout: 5))
-        for (name, bundle) in routes {
-            let button = app.buttons["Open \(name)"]
-            guard button.waitForExistence(timeout: 5) else {
-                XCTFail("Missing work app \(name)")
-                continue
-            }
-            if !button.isHittable { app.swipeUp() }
-            button.tap()
-            let opened = XCUIApplication(bundleIdentifier: bundle)
-            let reachedTarget = opened.wait(for: .runningForeground, timeout: 4)
-            XCTAssertTrue(reachedTarget, name)
-            print("Work app \(name): \(reachedTarget ? "opened directly" : "failed")")
-            app.activate()
-            let dismiss = app.alerts.buttons["OK"].firstMatch
-            if dismiss.exists { dismiss.tap() }
-        }
-    }
-#endif
-
     @MainActor func testAppPermissionSetupWaitsForEnrollment() {
         let app = XCUIApplication()
         app.launch()
@@ -80,11 +37,13 @@ final class EnrollmentFlowTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Device enrolled"].waitForExistence(timeout: 4))
         capture("Device")
         app.buttons["tab-apps"].tap()
-        XCTAssertTrue(app.staticTexts["Work apps"].waitForExistence(timeout: 4))
-        XCTAssertTrue(app.staticTexts["6 apps"].exists)
-        XCTAssertTrue(app.buttons["Open Calendar"].exists)
-        XCTAssertTrue(app.buttons["Open Notes"].exists)
-        XCTAssertTrue(app.staticTexts["Work Notes"].exists)
+        XCTAssertTrue(app.staticTexts["Work apps"].firstMatch.waitForExistence(timeout: 4))
+        XCTAssertTrue(app.staticTexts["Work Notes"].waitForExistence(timeout: 15))
+        XCTAssertTrue(app.staticTexts["1 app"].exists)
+        XCTAssertFalse(app.staticTexts["Calendar"].exists)
+        XCTAssertFalse(app.staticTexts["Catalog Only"].exists)
+        XCTAssertFalse(app.staticTexts["com.example.preinstalled"].exists)
+        XCTAssertFalse(app.buttons["Install Work Notes"].exists)
         capture("Work apps")
         app.buttons["tab-inbox"].tap()
         XCTAssertTrue(app.staticTexts["Welcome from IT"].waitForExistence(timeout: 4))

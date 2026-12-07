@@ -12,7 +12,10 @@ const admin = { auth: config.adminToken };
 const invite = await api('POST', '/api/admin/invites', { label: 'Design team iPhone' }, admin);
 const devicePath = '/api/admin/devices/' + invite.data.id;
 await api('PUT', devicePath + '/content', {
-  catalog: [{ id: 'work-notes', name: 'Work Notes', bundleID: 'com.example.worknotes', storeID: 1111 }],
+  catalog: [
+    { id: 'work-notes', name: 'Work Notes', bundleID: 'com.example.worknotes', storeID: 1111 },
+    { id: 'not-installed', name: 'Catalog Only', bundleID: 'com.example.catalogonly', storeID: 2222 },
+  ],
   resources: [{ id: 'handbook', title: 'Employee handbook', url: 'https://example.org/handbook' }],
   support: { title: 'Contact IT', url: 'https://example.org/support' },
 }, admin);
@@ -72,16 +75,31 @@ async function simulateApple(profilePath) {
     ],
   }, admin);
   if (assignment.status !== 200) throw new Error('Could not publish the work app list.');
+  const install = await api('POST', devicePath + '/commands', { action: 'installApp', storeID: 1111 }, admin);
+  if (install.status !== 202) throw new Error('Could not queue the work app install.');
+  let installed = false;
   let packet = (await api('PUT', '/mdm/connect', { UDID, Status: 'Idle' }, peer)).data;
   const fixtures = {
     DeviceInformation: { QueryResponses: { IsSupervised: true, ModelName: 'iPhone 17 Pro', OSVersion: '26.5' } },
     SecurityInfo: { SecurityInfo: { PasscodePresent: true, PasscodeCompliantWithProfiles: true } },
-    ManagedApplicationList: { ManagedApplicationList: {} },
     ProfileList: { ProfileList: [{ PayloadIdentifier: 'com.velox.mdm.enrollment' }] },
   };
   while (packet) {
-    packet = (await api('PUT', '/mdm/connect', { UDID, Status: 'Acknowledged', CommandUUID: packet.CommandUUID,
-      ...fixtures[packet.Command.RequestType] }, peer)).data;
+    const type = packet.Command.RequestType;
+    let fields = fixtures[type];
+    if (type === 'InstallApplication') {
+      installed = true;
+      fields = { Identifier: 'com.example.worknotes', State: 'Managed' };
+    } else if (type === 'ManagedApplicationList') {
+      fields = { ManagedApplicationList: {
+        'com.example.preinstalled': { Status: 'Managed' },
+        ...(installed ? { 'com.example.worknotes': { Status: 'Managed' } } : {}),
+      } };
+    }
+    const response = await api('PUT', '/mdm/connect', { UDID, Status: 'Acknowledged', CommandUUID: packet.CommandUUID,
+      ...fields }, peer);
+    if (response.status !== 200) throw new Error('The simulated iPhone could not acknowledge ' + type);
+    packet = response.data;
   }
 }
 console.log('Simulator fixture ready.');

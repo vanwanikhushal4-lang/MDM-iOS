@@ -11,7 +11,6 @@ final class AgentModel {
     private(set) var status: DeviceStatus?
     private(set) var spinning = false
     private(set) var profileOpened = false
-    private(set) var installRequests: Set<String> = []
 #if VELOX_WORK_FOCUS
     private(set) var workFocusDemoUpdate = 0
     private(set) var workFocusPermissionLossCount = 0
@@ -67,7 +66,6 @@ final class AgentModel {
         workFocusDemoUpdate += 1
 #endif
         status = nil
-        installRequests = []
         error = nil
     }
 
@@ -236,7 +234,6 @@ final class AgentModel {
             status = nil
             error = nil
             profileOpened = false
-            installRequests = []
             BGTaskScheduler.shared.cancel(taskRequestWithIdentifier: Self.refreshIdentifier)
         } catch {
             self.error = error.localizedDescription
@@ -254,15 +251,6 @@ final class AgentModel {
 
     func share(_ location: LocationReport) async throws {
         try await update { try await self.client.share(location, session: $0) }
-    }
-
-    func install(_ app: CatalogApp) async throws {
-        guard let session else { throw AgentError.sessionChanged }
-        guard !installRequests.contains(app.id) else { return }
-        installRequests.insert(app.id)
-        defer { if self.session == session { installRequests.remove(app.id) } }
-        try await client.install(app, session: session)
-        guard self.session == session else { throw AgentError.sessionChanged }
     }
 
     private func update(_ request: (Session) async throws -> DeviceStatus) async throws {

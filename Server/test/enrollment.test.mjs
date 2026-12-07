@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readPlist } from '../protocol.mjs';
+import { digest, secret } from '../store.mjs';
 import { lab, openssl } from './lab.mjs';
 
 test('Safari enrollment issues one signed profile and enrolls without an agent', async t => {
@@ -140,7 +141,16 @@ test('Safari enrollment issues one signed profile and enrolls without an agent',
   item = (await ack(item, { Identifier: bundleID, State: 'Managed' })).data;
   const adopted = { [bundleID]: { Status: 'Managed', ManagementFlags: 4 } };
   await ack(item, { ManagedApplicationList: adopted });
-  const readWorkApps = async () => (await api('GET', pathForDevice, null, admin)).data.installedWorkApps;
+  const reader = { auth: secret() };
+  store.db.prepare('UPDATE devices SET agent = ? WHERE id = ?').run(digest(reader.auth), invite.data.id);
+  const readWorkApps = async () => {
+    const consoleApps = (await api('GET', pathForDevice, null, admin)).data.installedWorkApps;
+    const agentStatus = await api('GET', '/api/agent/status', null, reader);
+    assert.equal(agentStatus.status, 200);
+    assert.equal(agentStatus.data.installedApps, undefined);
+    assert.deepEqual(agentStatus.data.installedWorkApps, consoleApps);
+    return consoleApps;
+  };
   assert.deepEqual(await readWorkApps(), []);
 
   const install = await command({ action: 'installApp', storeID: 2468 });
@@ -157,7 +167,7 @@ test('Safari enrollment issues one signed profile and enrolls without an agent',
   const confirmed = { ...adopted, [directBundle]: { Status: 'Managed' }, [lookupBundle]: { Status: 'Managed' } };
   await ack(item, { ManagedApplicationList: confirmed });
   // The first read starts the App Store lookup for the receipt without a bundle ID.
-  await readWorkApps();
+  await api('GET', pathForDevice, null, admin);
   assert.deepEqual((await readWorkApps()).map(app => app.bundleID).sort(), [directBundle, lookupBundle]);
 
   await command({ action: 'apps' });

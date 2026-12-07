@@ -245,7 +245,12 @@ struct WorkspaceView: View {
                     Group {
                         switch tab {
                         case .overview: OverviewView(model: model, device: device)
-                        case .apps: CatalogView(model: model, device: device)
+                        case .apps:
+                            if device.isAgentOnly {
+                                WorkLinksView(model: model, device: device)
+                            } else {
+                                WorkAppsView(apps: device.installedWorkApps)
+                            }
                         case .inbox: InboxView(messages: device.inbox, selection: $selectedMessage)
                         }
                     }
@@ -305,7 +310,10 @@ struct WorkspaceView: View {
                                     Circle().fill(Palette.rust).frame(width: 6, height: 6).offset(x: 3, y: -2)
                                 }
                             }
-                        Text(item.rawValue).font(.subheadline.weight(.semibold))
+                        Text(item == .apps ? (model.status?.isAgentOnly == true ? "Work links" : "Work apps") : item.rawValue)
+                            .font(.subheadline.weight(.semibold))
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.8)
                     }
                     .foregroundStyle(tab == item ? Palette.ink : Palette.secondary)
                     .frame(maxWidth: .infinity, minHeight: 45)
