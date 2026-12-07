@@ -249,6 +249,7 @@
             var request = ++selection;
             return api('GET', 'devices/' + id).then(function (device) {
                 if (closed || request !== selection) return;
+                var previousMail = vm.device && vm.device.workMail;
                 if (!vm.device || vm.device.deviceID !== id || replaceDraft) {
                     vm.workAppSelection = Object.create(null);
                     var assigned = device.assignedWorkApps || [];
@@ -274,12 +275,14 @@
                     command.namedApp = id && (byBundle.get(id) || { bundleID: id, name: id.split('.').pop() });
                 });
                 vm.workAppOptions = workAppOptions(device);
-                if (replaceDraft) {
+                if (replaceDraft || (device.workMail && (!previousMail || previousMail.revision !== device.workMail.revision))) {
                     vm.workMailDraft = {
                         account: device.workMail && device.workMail.account || '',
                         pinRequired: device.workMail && device.workMail.revision ? device.workMail.pinRequired : true
                     };
                     vm.confirmWorkMailRevocation = false;
+                }
+                if (replaceDraft) {
                     vm.workDataDraft = {
                         blockWorkSharing: device.workData ? device.workData.blockWorkSharing : true,
                         allowPersonalSharing: !device.workData || device.workData.allowPersonalSharing
@@ -860,6 +863,7 @@
                 return vm.device.deviceID;
             }
             if (['work-apps', 'lockdown'].includes(vm.tab) && vm.device.enrollment === 'enrolled') return vm.device.deviceID;
+            if (vm.tab === 'work-mail' && vm.device.workMail && vm.device.enrollment === 'enrolled') return vm.device.deviceID;
             if (vm.device.workFocusDemo && (vm.device.workFocusDemo.optedIn || vm.screenTimeAccessLost())) {
                 return vm.device.deviceID;
             }
@@ -882,7 +886,7 @@
                 return show(deviceID, false).catch(angular.noop).finally(function () {
                     if (!fleetPollTimer && pendingFleetDevice() === deviceID) pollFleetDevice(deviceID);
                 });
-            }, vm.tab === 'overview' && !vm.device.appIconsLoading ? 12000 : 3000);
+            }, (vm.tab === 'overview' && !vm.device.appIconsLoading || vm.tab === 'work-mail') ? 12000 : 3000);
         }
         function stopFleetPolling() {
             if (fleetPollTimer) $timeout.cancel(fleetPollTimer);
