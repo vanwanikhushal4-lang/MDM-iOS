@@ -43,6 +43,8 @@
 		EEA5C57A99DA5C44A303ABD3 /* AgentClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 58170F0FCFA290D4D399F385 /* AgentClient.swift */; };
 		EF582E2DC242412AD8028DF4 /* Models.swift in Sources */ = {isa = PBXBuildFile; fileRef = 103C6A7D765FD6B019013B77 /* Models.swift */; };
 		F61146D2E3BFA900B45630A3 /* WorkspaceViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 13C6C334EE759BFE986D59FD /* WorkspaceViews.swift */; };
+		5B5210BB9A728988B8E130A1 /* WorkMailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 22FC10BB9A728988B8E130A0 /* WorkMailView.swift */; };
+		5B5210BB9A728988B8E130A2 /* WorkMailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 22FC10BB9A728988B8E130A0 /* WorkMailView.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -107,6 +109,7 @@
 		E78C135ECC1235B81D793100 /* LocationShare.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocationShare.swift; sourceTree = "<group>"; };
 		F07004E23E3CBF0CD7BF3AD7 /* VeloxMDM.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = VeloxMDM.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		FF4E5DDE048772DF15AD4004 /* RootView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RootView.swift; sourceTree = "<group>"; };
+		22FC10BB9A728988B8E130A0 /* WorkMailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkMailView.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXGroup section */
@@ -145,6 +148,7 @@
 				FF4E5DDE048772DF15AD4004 /* RootView.swift */,
 				263FE1956ACBB793C06482D9 /* VeloxMDMApp.swift */,
 				41F04BE332DDE635BC267844 /* WorkFocusPolicy.swift */,
+				22FC10BB9A728988B8E130A0 /* WorkMailView.swift */,
 				13C6C334EE759BFE986D59FD /* WorkspaceViews.swift */,
 			);
 			name = Agent;
@@ -363,6 +367,7 @@
 				74AAA4FCBD24C8B2DFE776F7 /* RootView.swift in Sources */,
 				0EBE770C5B05BBE6B46FEA7B /* VeloxMDMApp.swift in Sources */,
 				AD72E4E3000D9B9BA9FD8C39 /* WorkFocusPolicy.swift in Sources */,
+				5B5210BB9A728988B8E130A1 /* WorkMailView.swift in Sources */,
 				F61146D2E3BFA900B45630A3 /* WorkspaceViews.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -398,6 +403,7 @@
 				6438787CC1C53A20C5A0F1C3 /* RootView.swift in Sources */,
 				4B7ECADC49F2FDF3DB7F5CD0 /* VeloxMDMApp.swift in Sources */,
 				0AA6C267F27E96F63EA3D47E /* WorkFocusPolicy.swift in Sources */,
+				5B5210BB9A728988B8E130A2 /* WorkMailView.swift in Sources */,
 				614EB872C2BB88A27817EAE2 /* WorkspaceViews.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

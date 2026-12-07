@@ -8,6 +8,7 @@ import { veloxAppID } from './protocol.mjs';
 import { readADEConfig } from './apple-enrollment.mjs';
 import { readBYODConfig } from './user-enrollment.mjs';
 import { readAppsBooksConfig } from './app-licenses.mjs';
+import { readWorkMailConfig } from './work-mail.mjs';
 
 process.umask(0o077);
 
@@ -46,6 +47,12 @@ if (config.workFocusDemo && (process.env.VELOX_WORK_FOCUS_APNS_CERT || process.e
 config.appStoreCountry = (process.env.MDM_APP_STORE_COUNTRY || 'US').toLowerCase();
 if (!/^[a-z]{2}$/.test(config.appStoreCountry)) throw new Error('MDM_APP_STORE_COUNTRY must be a two-letter storefront code.');
 if (!agentOnly) {
+  const mail = readWorkMailConfig(process.env);
+  if (mail) {
+    const clientSecret = readFileSync(mail.secretFile, 'utf8').trim();
+    if (!clientSecret) throw new Error('The Work Mail client secret file is empty.');
+    config.workMail = { tenantID: mail.tenantID, clientID: mail.clientID, clientSecret };
+  }
   const topic = required('MDM_APNS_TOPIC');
   if (!/^com\.apple\.mgmt\.External\.[A-Za-z0-9-]+$/.test(topic)) throw new Error('Provide the APNs MDM certificate topic.');
   const identityDays = Number(process.env.MDM_IDENTITY_DAYS ?? 365);

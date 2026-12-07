@@ -10,6 +10,7 @@ import { appLicenses } from './app-licenses.mjs';
 import { fleetPolicies } from './fleet-policies.mjs';
 import { appArtwork, appStoreSearch, workAppArtwork } from './app-artwork.mjs';
 import { declarativeApps, supportsDeclarativeApps } from './declarative-apps.mjs';
+import { workMail } from './work-mail.mjs';
 
 const statusValues = new Set(['Idle', 'Acknowledged', 'Error', 'CommandFormatError', 'NotNow']);
 const formats = { json: 'application/json; charset=utf-8', plist: 'application/xml; charset=utf-8' };
@@ -148,6 +149,7 @@ export function createService(config) {
   const licenses = agentOnly ? null : appLicenses(config.appsBooks, store);
   const iconsFor = appArtwork(config.appArtworkFetch, config.appStoreCountry);
   const workAppIcons = workAppArtwork(config.appArtworkFetch);
+  const mail = workMail(config, store);
   const searchStore = appStoreSearch(config.appArtworkFetch, config.appStoreCountry);
   const managedApps = declarativeApps(store);
   const userForDevice = db.prepare('SELECT * FROM user_enrollments WHERE device = ?');
@@ -548,6 +550,7 @@ export function createService(config) {
         enabled: Boolean(workAccess.enabled), commandID: workAccess.commandID, state: workAccess.state,
       } : null } : {}),
       ...installedWorkAppStatus(device, user, catalog, assignedApps, appStates, internal),
+      ...(mail && device.phase === 'enrolled' ? { workMail: mail.state(device) } : {}),
       catalog: showWork ? catalog.map(app => {
         const command = db.prepare('SELECT state FROM commands WHERE device = ? AND action = ? ORDER BY rowid DESC LIMIT 1')
           .get(device.id, 'catalog:' + app.id);
@@ -812,6 +815,11 @@ export function createService(config) {
   async function handleAgent(req, res, path) {
     if (req.method === 'POST' && path === '/api/agent/enroll') return deployEnrollment(req, res);
     const device = agent(req);
+    const mailAction = path.match(/^\/api\/agent\/work-mail\/([a-z-]+)$/)?.[1];
+    if (mail && req.method === 'POST' && mailAction) {
+      const binding = digest(req.headers.authorization.match(authenticatedToken)[1]);
+      return send(res, 200, await mail.action(mailAction, device, binding, await readJSON(req)));
+    }
     if (req.method === 'GET' && path === '/api/agent/status') return send(res, 200, publicStatus(device));
     if (req.method === 'POST' && path === '/api/agent/checkin') {
       const input = await readJSON(req);
@@ -955,6 +963,10 @@ export function createService(config) {
 
   async function handleAdmin(req, res, path) {
     requireValue(isAdmin(req), 'Admin authorization required.', 401);
+    const mailDevice = path.match(/^\/api\/admin\/devices\/([a-f0-9-]{36})\/work-mail$/)?.[1];
+    if (mail && req.method === 'PUT' && mailDevice) {
+      return send(res, 200, mail.update(store.details(mailDevice), await readJSON(req)));
+    }
     if (!agentOnly && req.method === 'POST' && path === '/api/admin/app-store/search') {
       const { term } = await readJSON(req);
       const query = string(term, 'app name', 100);
@@ -1294,6 +1306,10 @@ export function createService(config) {
       const url = new URL(req.url, config.base);
       const path = url.pathname;
       if (path === '/health' && req.method === 'GET') return send(res, 200, { status: 'ok' });
+      if (mail && req.method === 'GET' && path === mail.redirectPath) {
+        res.setHeader('Location', mail.callback(url.searchParams));
+        return send(res, 302);
+      }
       const workAppIcon = path.match(/^\/work-app-icons\/([a-f0-9]{64})$/)?.[1];
       if (!agentOnly && req.method === 'GET' && workAppIcon && !url.search) {
         const image = await workAppIcons.get(workAppIcon);

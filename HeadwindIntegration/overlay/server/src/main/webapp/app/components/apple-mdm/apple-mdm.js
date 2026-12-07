@@ -41,7 +41,7 @@
         vm.tabNames = {
             overview: 'Overview', lockdown: 'Lockdown Mode', 'work-apps': 'Work apps', commands: 'Actions',
             activity: 'Activity', device: 'Device controls', 'work-data': 'Work data',
-            assignments: 'Assignments', messages: 'Messages', updates: 'Software updates'
+            assignments: 'Assignments', messages: 'Messages', updates: 'Software updates', 'work-mail': 'Work Mail'
         };
         vm.deviceGroups = [
             { id: 'active', phases: ['enrolled', 'paired'], label: 'Enrolled devices', agentLabel: 'Paired devices' },
@@ -275,6 +275,11 @@
                 });
                 vm.workAppOptions = workAppOptions(device);
                 if (replaceDraft) {
+                    vm.workMailDraft = {
+                        account: device.workMail && device.workMail.account || '',
+                        pinRequired: device.workMail && device.workMail.revision ? device.workMail.pinRequired : true
+                    };
+                    vm.confirmWorkMailRevocation = false;
                     vm.workDataDraft = {
                         blockWorkSharing: device.workData ? device.workData.blockWorkSharing : true,
                         allowPersonalSharing: !device.workData || device.workData.allowPersonalSharing
@@ -415,10 +420,26 @@
         };
         vm.moreTabs = function () {
             var tabs = ['assignments', 'messages'];
+            if (vm.device && vm.device.workMail) tabs.unshift('work-mail');
             if (!vm.agentOnly) tabs.unshift('lockdown');
             if (vm.isWorkEnrollment()) tabs.unshift('work-data');
             else if (!vm.agentOnly && !vm.isSimulator()) tabs.push('device', 'updates');
             return tabs;
+        };
+        vm.saveWorkMail = function (enabled) {
+            var device = vm.device;
+            if (!device || !device.workMail || (!enabled && !vm.confirmWorkMailRevocation)) return;
+            var path = 'devices/' + device.deviceID;
+            return run(function () {
+                return api('PUT', path + '/work-mail', {
+                    enabled: enabled, account: vm.workMailDraft.account,
+                    pinRequired: vm.workMailDraft.pinRequired, revision: device.workMail.revision
+                }).then(function () {
+                    if (!vm.device || vm.device.deviceID !== device.deviceID) return;
+                    vm.notice = enabled ? 'Work Mail settings saved.' : 'Work Mail access revoked.';
+                    return show(device.deviceID, true);
+                });
+            });
         };
         vm.commandOptions = function () {
             return vm.isSimulator() ? simulatorActions : vm.actions.filter(function (item) {

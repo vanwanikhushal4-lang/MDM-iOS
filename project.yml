@@ -31,6 +31,9 @@ targetTemplates:
       path: ios/Agent/Info.plist
       properties:
         CFBundleDisplayName: Velox MDM
+        CFBundleURLTypes:
+          - CFBundleURLName: com.velox.mdm.agent.work-mail
+            CFBundleURLSchemes: [velox-work-mail]
         LSRequiresIPhoneOS: true
         UILaunchScreen: {}
         UIBackgroundModes: [fetch, remote-notification]

@@ -51,7 +51,7 @@ public class AppleMdmResource {
     private static final Pattern DEVICE = Pattern.compile("devices/" + UUID);
     private static final Pattern POST_ROUTE = Pattern.compile(
             "app-store/search|policies|policies/" + UUID + "/(retry|remove)|invites|byod/invites|ade/(devices|assign|unassign)|devices/" + UUID + "/(commands|messages|revoke|install-agent|reauthorize)");
-    private static final Pattern PUT_ROUTE = Pattern.compile("policies/" + UUID + "|devices/" + UUID + "/(content|work-apps|software-update)");
+    private static final Pattern PUT_ROUTE = Pattern.compile("policies/" + UUID + "|devices/" + UUID + "/(content|work-apps|software-update|work-mail)");
     private static final Pattern DELETE_ROUTE = Pattern.compile("devices/" + UUID + "/(software-update|messages/" + UUID + ")");
 
     // Keep Devices under the same tenant and role checks as the Apple console.

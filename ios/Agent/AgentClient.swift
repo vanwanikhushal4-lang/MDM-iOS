@@ -105,6 +105,12 @@ actor AgentClient {
         try await request(base: session.server, path: "checkin", token: session.token, body: report)
     }
 
+    func workMail<Result: Decodable>(
+        _ action: WorkMailAction, session: Session, input: WorkMailRequest = WorkMailRequest()
+    ) async throws -> Result {
+        try await request(base: session.server, path: "work-mail/" + action.rawValue, token: session.token, body: input)
+    }
+
     func acknowledge(_ workAccess: WorkAccess, session: Session) async throws {
         let _: DeviceStatus = try await request(base: session.server, path: "work-access/acknowledge", token: session.token,
                                                 body: WorkAccessReceipt(commandID: workAccess.commandID, enabled: workAccess.enabled))

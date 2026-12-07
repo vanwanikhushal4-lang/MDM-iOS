@@ -212,12 +212,13 @@ struct SetupView: View {
 }
 
 enum WorkspaceTab: String, CaseIterable {
-    case overview = "Device", apps = "Apps", inbox = "Inbox"
+    case overview = "Device", apps = "Apps", mail = "Mail", inbox = "Inbox"
 
     var symbol: String {
         switch self {
         case .overview: "checkmark.shield"
         case .apps: "square.grid.2x2"
+        case .mail: "envelope"
         case .inbox: "tray"
         }
     }
@@ -252,6 +253,10 @@ struct WorkspaceView: View {
                                 WorkAppsView(apps: device.installedWorkApps)
                             }
                         case .inbox: InboxView(messages: device.inbox, selection: $selectedMessage)
+                        case .mail:
+                            if let session = model.session, let policy = device.workMail {
+                                WorkMailView(session: session, policy: policy).id(device.deviceID)
+                            }
                         }
                     }
                     .id(tab)
@@ -265,12 +270,17 @@ struct WorkspaceView: View {
             .modifier(IntroReveal())
         }
         .refreshable { await model.refresh() }
+        .onChange(of: model.status?.workMail?.revision) {
+            if tab == .mail && !hasWorkMail { tab = .overview }
+        }
         .safeAreaInset(edge: .bottom, spacing: 0) { tabBar }
         .sheet(item: $selectedMessage) { message in
             MessageView(model: model, original: message)
                 .presentationDragIndicator(.visible)
         }
     }
+
+    private var hasWorkMail: Bool { model.status?.workMail?.revision != nil }
 
     private var header: some View {
         HStack(alignment: .center, spacing: 14) {
@@ -298,7 +308,7 @@ struct WorkspaceView: View {
 
     private var tabBar: some View {
         HStack(spacing: 1) {
-            ForEach(WorkspaceTab.allCases, id: \.self) { item in
+            ForEach(WorkspaceTab.allCases.filter { $0 != .mail || hasWorkMail }, id: \.self) { item in
                 Button {
                     withAnimation(reduced ? nil : .spring(response: 0.42, dampingFraction: 0.80)) { tab = item }
                 } label: {

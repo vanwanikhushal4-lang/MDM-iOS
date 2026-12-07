@@ -57,6 +57,31 @@ struct WorkAccess: Codable, Sendable {
     let state: String
 }
 
+enum WorkMailAction: String {
+    case status, start, finish, disconnect, inbox, message, attachment
+    case pinSetup = "pin-setup", pinUnlock = "pin-unlock"
+}
+
+struct WorkMailRequest: Encodable, Sendable {
+    var state: String?
+    var proof: String?
+    var pin: String?
+    var key: String?
+    var offset: Int?
+    var messageID: String?
+    var attachmentID: String?
+}
+
+struct WorkMailStatus: Codable, Equatable, Sendable {
+    let enabled: Bool
+    let connected: Bool
+    let account: String?
+    let revision: String?
+    let pinRequired: Bool
+    let pinSet: Bool
+    let revokedAt: String?
+}
+
 struct WorkApp: Identifiable, Codable, Equatable, Sendable {
     let id: String
     let name: String
@@ -84,6 +109,7 @@ struct DeviceStatus: Codable, Sendable {
     let enrollmentType: String?
     let agentOnly: Bool?
     let workAccess: WorkAccess?
+    let workMail: WorkMailStatus?
     let installedWorkApps: [InstalledWorkApp]?
     let assignedWorkApps: [WorkApp]?
     let workAppRevision: String?

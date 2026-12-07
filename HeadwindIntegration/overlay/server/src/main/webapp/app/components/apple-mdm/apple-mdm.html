@@ -241,6 +241,38 @@
                 </div>
             </section>
 
+            <section ng-if="apple.tab === 'work-mail' && apple.device.workMail" class="apple-pane apple-work-data" aria-label="Work Mail">
+                <div class="apple-heading">
+                    <div>
+                        <h3>Work Mail</h3>
+                        <p>Microsoft 365 mailbox access in Velox.</p>
+                    </div>
+                    <span class="apple-work-data-status apple-app-badge" role="status">{{ apple.device.workMail.connected ? 'Account connected' :
+                        (apple.device.workMail.enabled ? 'Waiting for sign-in' : (apple.device.workMail.revokedAt ? 'Access revoked' : 'Access off')) }}</span>
+                </div>
+                <form class="apple-enrollment-form" ng-submit="apple.saveWorkMail(true)">
+                    <label>
+                        <span>Microsoft work sign-in email</span>
+                        <input type="email" class="form-control" ng-model="apple.workMailDraft.account" maxlength="254" required>
+                    </label>
+                    <label class="apple-work-app-option" ng-class="{'apple-work-app-selected': apple.workMailDraft.pinRequired}">
+                        <input type="checkbox" ng-model="apple.workMailDraft.pinRequired">
+                        <span>Require a Work Mail PIN</span>
+                    </label>
+                    <button type="submit" class="btn btn-primary" ng-disabled="apple.busy">{{ apple.device.workMail.enabled ? 'Save settings' : 'Enable Work Mail' }}</button>
+                </form>
+                <div ng-if="apple.device.workMail.enabled" class="apple-work-offboard">
+                    <button type="button" class="btn btn-default" ng-if="!apple.confirmWorkMailRevocation"
+                            ng-click="apple.confirmWorkMailRevocation = true" ng-disabled="apple.busy">Revoke Work Mail access</button>
+                    <div class="apple-ade-confirm" ng-if="apple.confirmWorkMailRevocation">
+                        <p>Revoke access for <strong>{{ apple.device.workMail.account }}</strong> in Velox on <strong>{{ apple.device.label }}</strong>?
+                            Velox clears any mail open on this device when it next checks access.</p>
+                        <button type="button" class="btn btn-danger" ng-click="apple.saveWorkMail(false)" ng-disabled="apple.busy">Revoke access</button>
+                        <button type="button" class="btn btn-default" ng-click="apple.confirmWorkMailRevocation = false" ng-disabled="apple.busy">Cancel</button>
+                    </div>
+                </div>
+            </section>
+
             <section ng-if="apple.tab === 'lockdown'" class="apple-pane apple-work-apps" aria-label="Lockdown Mode">
                 <div class="apple-heading">
                     <div>
