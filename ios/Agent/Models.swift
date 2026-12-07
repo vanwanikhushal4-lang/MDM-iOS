@@ -58,11 +58,12 @@ struct WorkAccess: Codable, Sendable {
 }
 
 enum WorkMailAction: String {
-    case status, start, finish, disconnect, inbox, message, attachment
+    case status, acknowledge, start, finish, disconnect, inbox, message, attachment
     case pinSetup = "pin-setup", pinUnlock = "pin-unlock"
 }
 
 struct WorkMailRequest: Encodable, Sendable {
+    var revision: String?
     var state: String?
     var proof: String?
     var pin: String?
@@ -80,6 +81,7 @@ struct WorkMailStatus: Codable, Equatable, Sendable {
     let pinRequired: Bool
     let pinSet: Bool
     let revokedAt: String?
+    let needsConfirmation: Bool?
 }
 
 struct WorkApp: Identifiable, Codable, Equatable, Sendable {

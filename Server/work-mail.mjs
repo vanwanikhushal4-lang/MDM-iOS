@@ -83,6 +83,10 @@ export function workMail(config, store) {
       namespace TEXT NOT NULL, agent_binding TEXT NOT NULL, generation TEXT NOT NULL, credential TEXT NOT NULL,
       pin_salt TEXT, pin_hash TEXT, pin_failures INTEGER NOT NULL DEFAULT 0, pin_locked_until INTEGER NOT NULL DEFAULT 0
     );
+    CREATE TABLE IF NOT EXISTS work_mail_receipts (
+      device TEXT PRIMARY KEY REFERENCES work_mail_access(device) ON DELETE CASCADE,
+      revision TEXT NOT NULL, agent_binding TEXT NOT NULL, confirmed_at TEXT NOT NULL
+    );
     CREATE TRIGGER IF NOT EXISTS work_mail_forget_inactive AFTER UPDATE OF phase, agent, managed_agent ON devices
     BEGIN
       DELETE FROM work_mail_connections WHERE device = NEW.id
@@ -92,6 +96,9 @@ export function workMail(config, store) {
   const readPolicy = db.prepare('SELECT * FROM work_mail_access WHERE device = ?');
   const readConnection = db.prepare('SELECT * FROM work_mail_connections WHERE device = ? AND namespace = ?');
   const readDevice = db.prepare('SELECT phase, agent, managed_agent FROM devices WHERE id = ?');
+  const readReceipt = db.prepare(`SELECT r.confirmed_at FROM work_mail_receipts r
+    JOIN devices d ON d.id = r.device WHERE r.device = ? AND r.revision = ? AND d.phase = 'enrolled'
+    AND (r.agent_binding = d.agent OR r.agent_binding = d.managed_agent)`);
   const forgetConnection = db.prepare('DELETE FROM work_mail_connections WHERE device = ?');
   const forgetGeneration = db.prepare('DELETE FROM work_mail_connections WHERE device = ? AND generation = ?');
 
@@ -106,11 +113,27 @@ export function workMail(config, store) {
     const connection = readConnection.get(device.id, namespace);
     const enabled = device.phase === 'enrolled' && policy?.enabled === 1;
     const connected = enabled && !!connection && (!binding || connection.agent_binding === binding);
+    const confirmedAt = (policy && readReceipt.get(device.id, policy.revision)?.confirmed_at) ?? null;
     return {
       enabled, connected, account: enabled ? policy.email : null, revision: policy?.revision ?? null,
       pinRequired: enabled && policy.pin_required === 1, pinSet: connected && !!connection.pin_hash,
-      revokedAt: policy?.revoked_at ?? null,
+      revokedAt: policy?.revoked_at ?? null, confirmedAt,
+      needsConfirmation: device.phase === 'enrolled' && !!policy && !confirmedAt,
     };
+  }
+
+  function acknowledge(device, binding, input) {
+    const active = readDevice.get(device.id);
+    requireValue(active?.phase === 'enrolled' && (active.agent === binding || active.managed_agent === binding),
+      'Work Mail requires active iPhone enrollment.', 403);
+    const policy = readPolicy.get(device.id);
+    requireValue(policy && input.revision === policy.revision, 'Work Mail settings changed. Check access again.', 409);
+    if (!readReceipt.get(device.id, policy.revision)) {
+      db.prepare(`INSERT INTO work_mail_receipts(device, revision, agent_binding, confirmed_at) VALUES (?, ?, ?, ?)
+        ON CONFLICT(device) DO UPDATE SET revision = excluded.revision, agent_binding = excluded.agent_binding,
+        confirmed_at = excluded.confirmed_at`).run(device.id, policy.revision, binding, now());
+    }
+    return state(device, binding);
   }
 
   function update(device, input) {
@@ -415,6 +438,7 @@ export function workMail(config, store) {
     state, update, redirectPath, callback,
     async action(action, device, binding, input) {
       if (action === 'status') return state(device, binding);
+      if (action === 'acknowledge') return acknowledge(device, binding, input);
       if (action === 'start') return start(device, binding);
       if (action === 'finish') return finish(device, binding, input);
       if (action === 'pin-setup' || action === 'pin-unlock') return enterPIN(device, binding, input, action === 'pin-setup');

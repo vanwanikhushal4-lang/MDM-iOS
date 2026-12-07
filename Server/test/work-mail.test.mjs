@@ -88,7 +88,15 @@ test('Work Mail binds OAuth, previews protected content, requires a PIN, and rev
   const policy = (await api('PUT', control, approve, admin)).data;
   assert.equal(policy.revision.length, 36);
   assert.equal(policy.connected, false);
+  assert.equal(policy.needsConfirmation, true);
   assert.equal((await api('PUT', control, approve, admin)).status, 409);
+  assert.equal((await agent('acknowledge', { revision: randomUUID() })).status, 409);
+  assert.equal((await api('POST', '/api/agent/work-mail/acknowledge', { revision: policy.revision }, admin)).status, 401);
+  const confirmation = (await agent('acknowledge', { revision: policy.revision })).data;
+  assert.equal(confirmation.needsConfirmation, false);
+  assert.ok(confirmation.confirmedAt);
+  const detailPath = '/api/admin/devices/' + id;
+  assert.equal((await api('GET', detailPath, undefined, admin)).data.workMail.confirmedAt, confirmation.confirmedAt);
 
   async function start() {
     const signIn = await agent('start');
@@ -146,9 +154,19 @@ test('Work Mail binds OAuth, previews protected content, requires a PIN, and rev
   assert.equal(revoke.status, 200);
   assert.equal(revoke.data.connected, false);
   assert.ok(revoke.data.revokedAt);
+  assert.equal(revoke.data.needsConfirmation, true);
+  assert.equal(revoke.data.confirmedAt, null);
   releaseReading();
   assert.equal((await late).status, 403);
   assert.equal((await agent('inbox', { key: unlock })).status, 403);
   assert.equal((await agent('status')).data.enabled, false);
   assert.equal(store.db.prepare('SELECT * FROM work_mail_connections WHERE device = ?').get(id), undefined);
+  assert.equal((await agent('acknowledge', { revision: policy.revision })).status, 409);
+  const cleared = (await agent('acknowledge', { revision: revoke.data.revision })).data;
+  assert.equal(cleared.needsConfirmation, false);
+  assert.ok(cleared.confirmedAt >= revoke.data.revokedAt);
+  assert.equal((await agent('acknowledge', { revision: revoke.data.revision })).data.confirmedAt, cleared.confirmedAt);
+  assert.equal((await api('GET', detailPath, undefined, admin)).data.workMail.confirmedAt, cleared.confirmedAt);
+  store.db.prepare("UPDATE devices SET phase = 'retired' WHERE id = ?").run(id);
+  assert.equal((await agent('acknowledge', { revision: revoke.data.revision })).status, 403);
 });

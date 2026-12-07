@@ -239,6 +239,9 @@
 .apple-work-data .apple-heading { flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 12px; }
 .apple-work-data h3 { margin: 0; }
 .apple-work-data-status { white-space: nowrap; }
+.apple-work-mail-receipt p { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0 0 12px; color: var(--apple-muted); }
+.apple-work-mail-receipt strong, .apple-work-mail-receipt .glyphicon { color: var(--apple-positive); }
+.apple-work-mail-receipt time { font-size: .9em; }
 .apple-ade-actions { display: flex; flex-wrap: wrap; gap: 6px; }
 @media (prefers-reduced-motion: no-preference) {
     .apple-mdm .apple-pane, .apple-mdm .apple-detail, .apple-ade-confirm { animation: apple-appear 280ms cubic-bezier(.2,.8,.25,1) both; }
@@ -254,6 +257,7 @@
     }
     .apple-enrollment-result .apple-ade-actions { animation-delay: 55ms; }
     .apple-work-data-status { transition: background-color 220ms, color 220ms; }
+    .apple-work-mail-receipt p { animation: apple-appear 260ms cubic-bezier(.16,1,.3,1) both; }
     @keyframes apple-appear { from { opacity: 0; transform: translateY(9px); } to { opacity: 1; transform: translateY(0); } }
     @keyframes apple-assignment-pulse { from { background: var(--apple-selected); transform: scale(.993); } to { transform: scale(1); } }
 }

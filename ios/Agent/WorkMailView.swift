@@ -140,6 +140,7 @@ private final class WorkMailModel {
             let latest: WorkMailStatus = try await client.workMail(.status, session: session)
             guard foreground, epoch == attempt, !Task.isCancelled else { return }
             update(latest)
+            await acknowledge(session)
             if loadInbox && status.enabled && status.connected && unlocked && !loaded {
                 await inbox(session, append: false)
             }
@@ -148,6 +149,15 @@ private final class WorkMailModel {
             clear()
             self.error = "Work Mail couldn’t verify access. Reconnect and try again."
         }
+    }
+
+    private func acknowledge(_ session: Session) async {
+        guard status.needsConfirmation == true, let revision = status.revision else { return }
+        let attempt = epoch
+        let receipt: WorkMailStatus? = try? await client.workMail(.acknowledge, session: session,
+            input: WorkMailRequest(revision: revision))
+        guard foreground, epoch == attempt, !Task.isCancelled, let receipt else { return }
+        update(receipt)
     }
 
     func signIn(_ session: Session) async {
@@ -280,7 +290,11 @@ struct WorkMailView: View {
         .textSelection(.disabled)
         .privacySensitive()
         .animation(reduced ? nil : .spring(response: 0.37, dampingFraction: 0.87), value: contentID)
-        .transaction { if reduced || scenePhase != .active { $0.animation = nil } }
+        .transaction {
+            if reduced || scenePhase != .active || !mail.status.enabled || !mail.verified {
+                $0.animation = nil
+            }
+        }
         .task(id: scenePhase) {
             mail.setForeground(scenePhase == .active)
             guard scenePhase == .active else { return }

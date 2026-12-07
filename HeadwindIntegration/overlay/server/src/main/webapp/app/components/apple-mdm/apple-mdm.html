@@ -250,6 +250,14 @@
                     <span class="apple-work-data-status apple-app-badge" role="status">{{ apple.device.workMail.connected ? 'Account connected' :
                         (apple.device.workMail.enabled ? 'Waiting for sign-in' : (apple.device.workMail.revokedAt ? 'Access revoked' : 'Access off')) }}</span>
                 </div>
+                <div class="apple-work-mail-receipt" aria-live="polite" aria-atomic="true">
+                    <p ng-if="apple.device.workMail.needsConfirmation">Waiting for the iPhone to check Work Mail.</p>
+                    <p ng-if="apple.device.workMail.confirmedAt">
+                        <span class="glyphicon glyphicon-ok" aria-hidden="true"></span>
+                        <strong>{{ apple.device.workMail.enabled ? 'Settings confirmed on iPhone' : 'Open mail cleared on iPhone' }}</strong>
+                        <time ng-attr-datetime="{{ apple.device.workMail.confirmedAt }}">{{ apple.device.workMail.confirmedAt | date:'medium' }}</time>
+                    </p>
+                </div>
                 <form class="apple-enrollment-form" ng-submit="apple.saveWorkMail(true)">
                     <label>
                         <span>Microsoft work sign-in email</span>
