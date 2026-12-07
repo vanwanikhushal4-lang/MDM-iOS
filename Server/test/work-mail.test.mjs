@@ -15,6 +15,7 @@ test('Work Mail binds OAuth, previews protected content, requires a PIN, and rev
   const workMessage = 'WorkMessage+/=';
   const fileID = 'Attachment+/=';
   const accessToken = 'example-graph-token';
+  const rotatedAccessToken = 'rotated-graph-token';
   let signedInAccount = account;
   let codeChallenge;
   let tokenCalls = 0;
@@ -33,14 +34,18 @@ test('Work Mail binds OAuth, previews protected content, requires a PIN, and rev
       if (endpoint.hostname === 'login.microsoftonline.com') {
         assert.equal(endpoint.pathname, '/' + provider.tenantID + '/oauth2/v2.0/token');
         assert.equal(options.body.get('client_secret'), provider.clientSecret);
+        tokenCalls++;
+        if (options.body.get('grant_type') === 'refresh_token') {
+          assert.equal(options.body.get('refresh_token'), 'example-refresh-token');
+          return Response.json({ access_token: rotatedAccessToken, refresh_token: 'rotated-refresh-token', token_type: 'Bearer', expires_in: 3600 });
+        }
         assert.equal(options.body.get('redirect_uri'), config.base + '/work-mail/microsoft/callback');
         assert.equal(options.body.get('grant_type'), 'authorization_code');
         assert.equal(createHash('sha256').update(options.body.get('code_verifier')).digest('base64url'), codeChallenge);
-        tokenCalls++;
-        return Response.json({ access_token: accessToken, refresh_token: 'example-refresh-token', token_type: 'Bearer', expires_in: 3600 });
+        return Response.json({ access_token: accessToken, refresh_token: 'example-refresh-token', token_type: 'Bearer', expires_in: 30 });
       }
       assert.equal(endpoint.origin, 'https://graph.microsoft.com');
-      assert.equal(options.headers.Authorization, 'Bearer ' + accessToken);
+      assert.equal(options.headers.Authorization, 'Bearer ' + (endpoint.pathname === '/v1.0/me' ? accessToken : rotatedAccessToken));
       assert.equal(options.headers.Prefer, 'outlook.body-content-type="text"');
       if (endpoint.pathname === '/v1.0/me') return Response.json({ id: identity, userPrincipalName: signedInAccount });
       if (endpoint.pathname === '/v1.0/me/mailFolders/inbox/messages') {
@@ -125,6 +130,9 @@ test('Work Mail binds OAuth, previews protected content, requires a PIN, and rev
   assert.equal(list.data.messages[0].subject, mail.subject);
   assert.equal(list.data.nextOffset, 25);
   assert.equal(list.headers['cache-control'], 'no-store');
+  assert.equal(tokenCalls, 3);
+  assert.equal(store.unseal(store.db.prepare('SELECT credential FROM work_mail_connections WHERE device = ?').get(id).credential),
+    'rotated-refresh-token');
   const message = await agent('message', { key: unlock, messageID: workMessage });
   assert.equal(message.data.body, 'This is a work message.');
   assert.equal(message.data.attachments[0].previewable, true);
