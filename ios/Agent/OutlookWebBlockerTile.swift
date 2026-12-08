@@ -3,6 +3,7 @@ import SwiftUI
 
 struct OutlookWebBlockerTile: View {
     private static let extensionID = "com.velox.mdm.agent.outlook-web-blocker"
+    private static let appName = Bundle.main.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String ?? "MDM"
 
     @Environment(\.accessibilityReduceMotion) private var reduced
     @Environment(\.scenePhase) private var scene
@@ -31,7 +32,7 @@ struct OutlookWebBlockerTile: View {
                     .foregroundStyle(Palette.secondary)
 
                 if status == .off || status == .unavailable {
-                    Text("In Settings, go to Apps → Safari → Extensions and turn on Outlook Web Blocker.")
+                    Text("In Safari, open the page menu, choose Manage Extensions, and turn on \(Self.appName).")
                         .font(.subheadline)
                         .foregroundStyle(Palette.ink)
                         .transition(reduced ? .identity : .opacity.combined(with: .offset(y: -4)))

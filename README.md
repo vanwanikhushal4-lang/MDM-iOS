@@ -159,7 +159,7 @@ The profile uses Exchange Online, enables Mail, and starts with seven days of em
 
 ## Outlook webmail in Safari
 
-For an enrolled personal iPhone or iPad on iOS 18 or later, install Outlook as a managed app from Headwind and configure the employee’s work email under **Work apps → Outlook → Configure**. In iOS **Settings → Apps → Safari → Extensions**, turn on **Outlook Web Blocker**. The **Device** screen in MDM reports whether iOS says the extension is enabled when the user returns.
+For an enrolled personal iPhone or iPad on iOS 18 or later, install Outlook as a managed app from Headwind and configure the employee’s work email under **Work apps → Outlook → Configure**. In Safari’s page menu, choose **Manage Extensions** and turn on **Velox MDM**. The **Device** screen in MDM reports whether iOS says the extension is enabled when the user returns.
 
 The extension blocks Safari document loads on Microsoft's public-cloud Outlook webmail hosts. It leaves Microsoft's sign-in service and personal Outlook.com webmail reachable. Users control the Safari setting on unsupervised devices. Other browsers, personal mail apps, and existing Microsoft sessions are outside its scope.
 
