@@ -55,6 +55,9 @@ struct OverviewView: View {
             if device.canShareLocation == true {
                 LocationShareTile(model: model, lastShared: device.lastLocationShare)
             }
+            if device.enrollment == .enrolled {
+                OutlookWebBlockerTile()
+            }
             if (device.workAccessEnabled && !device.resources.isEmpty) || device.support != nil {
                 SectionTitle(title: "Resources")
                 if device.workAccessEnabled {

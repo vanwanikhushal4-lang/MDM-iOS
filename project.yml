@@ -16,6 +16,8 @@ targetTemplates:
   Agent:
     type: application
     platform: iOS
+    dependencies:
+      - target: OutlookWebBlocker
     sources:
       - ios/Agent
     settings:
@@ -68,6 +70,24 @@ targets:
           CODE_SIGN_ENTITLEMENTS: ios/FocusAlerts.entitlements
     dependencies:
       - target: FocusNotification
+  OutlookWebBlocker:
+    type: app-extension
+    platform: iOS
+    sources:
+      - ios/OutlookWebBlocker
+    settings:
+      base:
+        APPLICATION_EXTENSION_API_ONLY: YES
+        PRODUCT_BUNDLE_IDENTIFIER: com.velox.mdm.agent.outlook-web-blocker
+        SKIP_INSTALL: YES
+        TARGETED_DEVICE_FAMILY: "1,2"
+    info:
+      path: ios/OutlookWebBlocker/Info.plist
+      properties:
+        CFBundleDisplayName: Outlook Web Blocker
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.Safari.content-blocker
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).ContentBlocker
   FocusNotification:
     type: app-extension
     platform: iOS

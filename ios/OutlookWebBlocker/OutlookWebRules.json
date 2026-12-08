@@ -1,0 +1,23 @@
+[
+  {
+    "trigger": {
+      "url-filter": "^https?://outlook\\.cloud\\.microsoft\\.?[/:]",
+      "resource-type": ["document"]
+    },
+    "action": { "type": "block" }
+  },
+  {
+    "trigger": {
+      "url-filter": "^https?://outlook\\.office\\.com\\.?[/:]",
+      "resource-type": ["document"]
+    },
+    "action": { "type": "block" }
+  },
+  {
+    "trigger": {
+      "url-filter": "^https?://outlook\\.office365\\.com\\.?[/:]",
+      "resource-type": ["document"]
+    },
+    "action": { "type": "block" }
+  }
+]

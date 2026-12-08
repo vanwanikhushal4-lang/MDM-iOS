@@ -157,6 +157,14 @@ From an enrolled iPhone or iPad in Headwind, open **Actions → Policies → Set
 
 The profile uses Exchange Online, enables Mail, and starts with seven days of email. It uses OAuth with the employee's work account and leaves the password field empty. With **Allow work documents in personal apps** set to **No**, an attachment from the managed mailbox follows Apple's Managed Open In rules. Microsoft 365 must allow Apple Mail to connect to the mailbox. [Apple's managed data guide](https://support.apple.com/guide/deployment/manage-organizational-data-depaa73a4973/web)
 
+## Outlook webmail in Safari
+
+For an enrolled personal iPhone or iPad on iOS 18 or later, install Outlook as a managed app from Headwind and configure the employee’s work email under **Work apps → Outlook → Configure**. In iOS **Settings → Apps → Safari → Extensions**, turn on **Outlook Web Blocker**. The **Device** screen in MDM reports whether iOS says the extension is enabled when the user returns.
+
+The extension blocks Safari document loads on Microsoft's public-cloud Outlook webmail hosts. It leaves Microsoft's sign-in service and personal Outlook.com webmail reachable. Users control the Safari setting on unsupervised devices. Other browsers, personal mail apps, and existing Microsoft sessions are outside its scope.
+
+To verify on a test device, open Outlook webmail in Safari, then sign in fresh in managed Outlook, complete any MFA prompt, and load the mailbox. Check what an already signed-in unmanaged mail app can still do. Turn off the Safari extension and reload webmail to verify that access returns.
+
 ## Work Mail with Microsoft 365
 
 Employees use **Mail** in Velox to read their work inbox and preview supported attachments. Headwind enables access per enrolled device and can require a six-digit Work Mail PIN. Velox displays message bodies as plain text and keeps mailbox content in memory. Attachment previews for PDF, PNG, JPEG, and plain text stay in Velox and have no export controls. The feature uses delegated Microsoft Graph Mail permissions and the employee's existing Exchange Online mailbox. [Microsoft Graph Mail permissions](https://learn.microsoft.com/en-us/graph/permissions-reference#mailread)
