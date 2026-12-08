@@ -151,6 +151,10 @@
             action('installProfile', 'Install a configuration profile', { fields: [
                 { name: 'profile', label: 'XML from the .mobileconfig file', type: 'textarea' }
             ] }),
+            action('setupCompanyMail', 'Set up company email', {
+                companyMail: true, profileReceipt: true,
+                fields: [{ name: 'email', label: 'Microsoft 365 work email', type: 'email' }]
+            }),
             action('removeProfile', 'Remove a configuration profile', { fields: [text('identifier', 'Profile identifier')] }),
             action('clearPasscode', 'Clear passcode', {
                 danger: true, deviceConfirmation: 'Removes the device passcode.'
@@ -167,7 +171,7 @@
         ];
         var userActions = ['inventory', 'security', 'apps', 'profiles', 'certificates', 'installApp', 'installAgent', 'removeApp',
             'setDeclarativeApp', 'removeDeclarativeApp',
-            'configureApp', 'restrictions', 'installProfile', 'removeProfile', 'unenroll', 'revoke'];
+            'configureApp', 'restrictions', 'installProfile', 'removeProfile', 'setupCompanyMail', 'unenroll', 'revoke'];
         var userRestrictions = ['managedToPersonal', 'personalToManaged', 'managedPasteboard'];
         var simulatorActions = [
             { value: 'blockMaps', label: 'Block Apple Maps', fields: [] },
@@ -184,7 +188,7 @@
             Apps: ['installApp', 'installLicensedApp', 'setDeclarativeApp', 'removeDeclarativeApp', 'installAgent', 'removeApp',
                 'configureApp', 'blockMaps', 'allowMaps', 'installTeamInbox', 'removeTeamInbox'],
             Policies: ['passcode', 'restrictions', 'kiosk', 'exitKiosk', 'homeScreenLayout', 'removeHomeScreenLayout',
-                'appAccess', 'removeAppAccess', 'installProfile', 'removeProfile'],
+                'appAccess', 'removeAppAccess', 'setupCompanyMail', 'installProfile', 'removeProfile'],
             Reports: ['inventory', 'security', 'apps', 'profiles', 'certificates', 'effectiveRestrictions'],
             'Reset and removal': ['clearPasscode', 'unenroll', 'erase', 'revoke']
         };
@@ -446,7 +450,8 @@
         };
         vm.commandOptions = function () {
             return vm.isSimulator() ? simulatorActions : vm.actions.filter(function (item) {
-                return (!item.appLicensing || vm.device.appLicensing) && (!item.declarativeApp || vm.device.declarativeAppsAvailable);
+                return (!item.appLicensing || vm.device.appLicensing) && (!item.declarativeApp || vm.device.declarativeAppsAvailable) &&
+                    (!item.companyMail || vm.device.companyMailAvailable === true);
             });
         };
         vm.available = function (item) {
@@ -456,6 +461,7 @@
                 (!item.supervised || vm.device.supervised === true) &&
                 (!item.appLicensing || vm.device.appLicensing && vm.device.inventory && vm.device.inventory.SerialNumber) &&
                 (!item.declarativeApp || vm.device.declarativeAppsAvailable) &&
+                (!item.companyMail || vm.device.companyMailAvailable === true) &&
                 (!item.appSettings || vm.supportsAppSettings());
         };
         vm.availableCommandGroups = function () {
@@ -1163,8 +1169,9 @@
                 var route = selected.value === 'revoke' ? '/revoke' :
                     selected.value === 'installAgent' ? '/install-agent' : '/commands';
                 return api('POST', 'devices/' + id + route, payload).then(function (receipt) {
-                    if (selected.deviceConfirmation && receipt.commandID) {
-                        vm.actionReceipt = { id: receipt.commandID, label: selected.label };
+                    if (closed || !vm.device || vm.device.deviceID !== id) return;
+                    if ((selected.deviceConfirmation || selected.profileReceipt) && receipt.commandID) {
+                        vm.actionReceipt = { id: receipt.commandID, label: selected.label, profile: selected.profileReceipt === true };
                     } else {
                         vm.notice = route === '/revoke' ? 'Server access revoked.' : selected.appLicensing ?
                             'License request queued. Installation starts after Apple confirms the assignment.' :

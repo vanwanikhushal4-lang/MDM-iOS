@@ -1079,6 +1079,7 @@ export function createService(config) {
         } : {}),
         managedCertificates: certificates ? { observed: certificates.observed, items: json(certificates.certificates) } : null,
         appLicensing: !!licenses && !user && !simulator,
+        companyMailAvailable: !agentOnly && !simulator && device.phase === 'enrolled',
         declarativeAppsAvailable: !agentOnly && !simulator && supportsDeclarativeApps(inventory.OSVersion),
         ...(simulator ? { simulator: true } : {}),
         ...(simulatorCatalog ? {
@@ -1202,6 +1203,19 @@ export function createService(config) {
           return store.queue(id, input.action, simulatorAppAccessCommand(input.bundleID, input.blocked));
         }
         const inventory = json(current.inventory, {});
+        if (input.action === 'setupCompanyMail') {
+          requireValue(!isSimulator(current.udid, inventory), 'Company email requires an enrolled iPhone or iPad.', 409);
+          const command = buildCommand(input.action, input, { organization: config.organization, userEnrollment: !!user });
+          const pending = db.prepare(`SELECT id, body FROM commands WHERE device = ? AND action = ?
+            AND state IN ('queued', 'sent', 'deferred') ORDER BY rowid LIMIT 1`).get(id, input.action);
+          if (pending) {
+            const previous = readPlist(store.unseal(pending.body)).Command;
+            requireValue(readPlist(Buffer.from(previous.Payload)).PayloadIdentifier === readPlist(command.Payload).PayloadIdentifier,
+              'Wait for the device to finish its pending company email setup.', 409);
+            return pending.id;
+          }
+          return store.queue(id, input.action, command);
+        }
         if (input.action === 'setDeclarativeApp' || input.action === 'removeDeclarativeApp') {
           requireValue(!isSimulator(current.udid, inventory) && supportsDeclarativeApps(inventory.OSVersion),
             'Declarative app management requires an enrolled iPhone or iPad on iOS 18 or later.', 409);

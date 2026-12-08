@@ -517,8 +517,12 @@
                         <strong>{{ apple.actionReceipt.label }}</strong>
                         <span class="apple-command-state" ng-class="'apple-command-' + apple.actionReceiptState()"
                               ng-switch="apple.actionReceiptState()">
-                            <span ng-switch-default>{{ apple.commandState(apple.actionReceiptState()) }}</span>
+                            <span ng-switch-default>{{ apple.actionReceipt.profile && apple.actionReceiptState() === 'acknowledged'
+                                ? 'Profile installed' : apple.commandState(apple.actionReceiptState()) }}</span>
                         </span>
+                    </p>
+                    <p class="apple-command-hint" ng-if="apple.actionReceipt.profile && apple.actionReceiptState() === 'acknowledged'">
+                        Open Apple Mail on the device and complete Microsoft sign-in if prompted.
                     </p>
                     <button class="btn btn-default btn-sm" type="button" ng-click="apple.selectTab('activity')">View Activity</button>
                 </div>
@@ -580,6 +584,9 @@
                     <p class="apple-command-hint" ng-if="apple.action.value === 'passcode'">
                         After the device installs the profile, Velox requests a fresh compliance report. The user may need to change the passcode in Settings.
                     </p>
+                    <p class="apple-command-hint" ng-if="apple.action.companyMail">
+                        Adds the mailbox to Apple Mail on {{ apple.device.label }}. The employee signs in with Microsoft on the device.
+                    </p>
                     <p class="apple-command-hint" ng-if="apple.action.appLicensing">
                         Apple must confirm an Apps and Books license for this device before installation starts.
                     </p>
@@ -640,6 +647,8 @@
                         </small>
                         <input ng-if="field.type === 'number'" type="number" id="apple-command-{{ field.name }}" class="form-control"
                                ng-model="apple.form[field.name]" ng-required="!field.optional" min="1">
+                        <input ng-if="field.type === 'email'" type="email" id="apple-command-{{ field.name }}" class="form-control"
+                               ng-model="apple.form[field.name]" ng-required="!field.optional" maxlength="254" spellcheck="false">
                         <input ng-if="!field.type" id="apple-command-{{ field.name }}" class="form-control"
                                ng-model="apple.form[field.name]" ng-required="!field.optional">
                     </div>

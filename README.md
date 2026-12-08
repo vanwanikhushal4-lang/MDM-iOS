@@ -151,6 +151,12 @@ Create a one-time code using the authenticated admin endpoint `POST /api/admin/b
 
 Company work enrollment blocks work-to-personal document sharing and clipboard transfer by default. **Work data** controls both directions and shows when iOS acknowledges the policy. **Remove work access** schedules removal of the enrollment and managed data. Assign licenses in Apps and Books, then install Chrome or Outlook directly from **Apps → Add work apps**. Once managed, both apps have dedicated settings under **Configure**. **Request account reauthentication** in the device’s **Actions** tab invalidates its MDM access token. Give the employee the fresh code so they can authenticate when Settings prompts them. [Apple’s ongoing authorization flow](https://developer.apple.com/documentation/devicemanagement/onboarding-users-with-account-driven-enrollment)
 
+## Company email in Apple Mail
+
+From an enrolled iPhone or iPad in Headwind, open **Actions → Policies → Set up company email** and enter the employee's Microsoft 365 work sign-in address. Headwind installs a managed Exchange account profile over the air. The employee opens Apple Mail and completes Microsoft sign-in when prompted. **Profile installed** confirms the device accepted the profile. Verify sign-in by opening the company inbox in Apple Mail. [Apple's Exchange account profile](https://developer.apple.com/documentation/devicemanagement/exchangeactivesync)
+
+The profile uses Exchange Online, enables Mail, and starts with seven days of email. It uses OAuth with the employee's work account and leaves the password field empty. With **Allow work documents in personal apps** set to **No**, an attachment from the managed mailbox follows Apple's Managed Open In rules. Microsoft 365 must allow Apple Mail to connect to the mailbox. [Apple's managed data guide](https://support.apple.com/guide/deployment/manage-organizational-data-depaa73a4973/web)
+
 ## Work Mail with Microsoft 365
 
 Employees use **Mail** in Velox to read their work inbox and preview supported attachments. Headwind enables access per enrolled device and can require a six-digit Work Mail PIN. Velox displays message bodies as plain text and keeps mailbox content in memory. Attachment previews for PDF, PNG, JPEG, and plain text stay in Velox and have no export controls. The feature uses delegated Microsoft Graph Mail permissions and the employee's existing Exchange Online mailbox. [Microsoft Graph Mail permissions](https://learn.microsoft.com/en-us/graph/permissions-reference#mailread)

@@ -395,7 +395,7 @@ export function openStore(path, key) {
           if (data.Status === 'Acknowledged' && (appOperation || installing || ['removeApp', 'installAgent'].includes(current.action))) {
             queueAppStatus(device.id);
           }
-          if (data.Status === 'Acknowledged' && ['homeScreenLayout', 'removeHomeScreenLayout'].includes(current.action)) {
+          if (data.Status === 'Acknowledged' && ['homeScreenLayout', 'removeHomeScreenLayout', 'setupCompanyMail'].includes(current.action)) {
             queue(device.id, 'profiles', { RequestType: 'ProfileList' });
           }
           if (data.Status === 'Acknowledged' && ['passcode', 'clearPasscode'].includes(current.action)) {

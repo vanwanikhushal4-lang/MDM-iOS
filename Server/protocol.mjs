@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import * as plist from 'plist';
 
 export class RequestError extends Error {
@@ -120,7 +120,7 @@ export const userInventoryCommand = {
 };
 const userRestrictions = new Set(['managedToPersonal', 'personalToManaged', 'managedPasteboard', 'treatAirDropAsPersonal']);
 const userActions = new Set(['inventory', 'security', 'apps', 'profiles', 'certificates', 'installApp', 'removeApp',
-  'configureApp', 'restrictions', 'installProfile', 'removeProfile', 'unenroll']);
+  'configureApp', 'restrictions', 'installProfile', 'removeProfile', 'setupCompanyMail', 'unenroll']);
 const userPayloads = new Set(['com.apple.applicationaccess', 'com.apple.wifi.managed', 'com.apple.vpn.managed.applayer',
   'com.apple.mail.managed', 'com.apple.eas.account', 'com.apple.security.scep', 'com.apple.security.pkcs12',
   'com.apple.security.root', 'com.apple.security.pem', 'com.apple.security.acme', 'com.apple.extensiblesso',
@@ -191,6 +191,20 @@ function wrapProfile(id, title, organization, type, settings) {
   };
 }
 
+function companyMailProfile(input, organization) {
+  requireValue(Object.keys(input).every(key => key === 'action' || key === 'email'),
+    'Provide only the Microsoft 365 work email for Apple Mail.');
+  const email = string(input.email, 'Microsoft 365 work email', 254);
+  requireValue(/^[^\s@]+@[^\s@]+\.[^\s@]+$/u.test(email), 'Enter a Microsoft 365 work email address.');
+  const mailboxID = createHash('sha256').update(email.toLowerCase()).digest('hex').slice(0, 24);
+  const title = 'Company Mail (' + email + ')';
+  return wrapProfile('com.velox.mdm.company-mail.' + mailboxID, title, organization, 'com.apple.eas.account', {
+    Host: 'outlook.office365.com', EmailAddress: email, UserName: email,
+    SSL: true, OAuth: true, MailNumberOfPastDaysToSync: 7, EnableMail: true,
+    EnableCalendars: false, EnableContacts: false, EnableNotes: false, EnableReminders: false,
+  });
+}
+
 function iconPages(icons, size) {
   return Array.from({ length: Math.ceil(icons.length / size) }, (_, page) =>
     icons.slice(page * size, (page + 1) * size));
@@ -234,6 +248,7 @@ export function buildCommand(action, input, context) {
     case 'installedApps': return { RequestType: 'InstalledApplicationList',
       Items: ['Identifier', 'Name', 'ShortVersion', 'AppStoreVendable', 'DeviceBasedVPP', 'IsAppClip', 'Installing'] };
     case 'profiles': return { RequestType: 'ProfileList' };
+    case 'setupCompanyMail': return companyMailProfile(input, organization);
     case 'certificates': return { RequestType: 'CertificateList', ManagedOnly: true };
     case 'effectiveRestrictions': return { RequestType: 'Restrictions', ProfileRestrictions: false };
     case 'lock': return { RequestType: 'DeviceLock' };

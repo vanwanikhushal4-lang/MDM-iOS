@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
-import { readPlist, writePlist } from '../protocol.mjs';
+import { buildCommand, readPlist, writePlist } from '../protocol.mjs';
 import { lab, openssl } from './lab.mjs';
 
 async function enrollmentLab(t) {
@@ -51,6 +51,8 @@ test('account-driven User Enrollment authenticates Settings, installs the work a
   const row = await api('GET', device, null, admin);
   assert.equal(row.data.enrollmentType, 'user');
   assert.equal(row.data.managedAccount, account);
+  assert.equal(row.data.companyMailAvailable, false);
+  assert.equal((await api('POST', device + '/commands', { action: 'setupCompanyMail', email: account }, admin)).status, 409);
   assert.equal((await api('POST', path, Buffer.from(writePlist(appleInfo)))).status, 403);
 
   function challengeURL(response) {
@@ -151,6 +153,41 @@ test('account-driven User Enrollment authenticates Settings, installs the work a
   assert.deepEqual(result.data.Command, { RequestType: 'CertificateList', ManagedOnly: true });
   assert.equal((await ack({ CertificateList: [] })).data, null);
   assert.deepEqual((await api('GET', device, null, admin)).data.managedCertificates.items, []);
+
+  const companyMail = { action: 'setupCompanyMail', email: account };
+  assert.equal((await api('GET', device, null, admin)).data.companyMailAvailable, true);
+  assert.equal((await api('POST', device + '/commands', companyMail, agent)).status, 401);
+  assert.equal((await api('POST', device + '/commands', { ...companyMail, email: 'missing-domain' }, admin)).status, 400);
+  assert.equal((await api('POST', device + '/commands', { ...companyMail, password: 'test-secret' }, admin)).status, 400);
+  const setup = await api('POST', device + '/commands', companyMail, admin);
+  assert.equal(setup.status, 202);
+  assert.equal((await api('POST', device + '/commands', companyMail, admin)).data.commandID, setup.data.commandID);
+  assert.equal((await api('POST', device + '/commands', { ...companyMail, email: 'other@staff.example' }, admin)).status, 409);
+  result = await api('PUT', connect, idle, credentials);
+  assert.equal(result.data.CommandUUID, setup.data.commandID);
+  assert.equal(result.data.Command.RequestType, 'InstallProfile');
+  const mailProfile = readPlist(Buffer.from(result.data.Command.Payload));
+  const [{ PayloadIdentifier: mailboxPayloadID, PayloadDisplayName, PayloadVersion, PayloadUUID, ...mailPayload }] =
+    mailProfile.PayloadContent;
+  assert.equal(PayloadDisplayName, 'Company Mail (' + account + ')');
+  assert.equal(PayloadVersion, 1);
+  assert.match(PayloadUUID, /^[A-F0-9-]{36}$/);
+  assert.deepEqual(mailPayload, {
+    PayloadType: 'com.apple.eas.account', Host: 'outlook.office365.com', EmailAddress: account, UserName: account,
+    SSL: true, OAuth: true, MailNumberOfPastDaysToSync: 7, EnableMail: true,
+    EnableCalendars: false, EnableContacts: false, EnableNotes: false, EnableReminders: false,
+  });
+  const deviceEnrollmentProfile = readPlist(buildCommand(companyMail.action, {
+    ...companyMail, email: account.toUpperCase(),
+  }, { organization: config.organization, supervised: false }).Payload);
+  assert.equal(deviceEnrollmentProfile.PayloadIdentifier, mailProfile.PayloadIdentifier);
+  assert.equal(deviceEnrollmentProfile.PayloadContent[0].PayloadIdentifier, mailboxPayloadID);
+  result = await ack({});
+  assert.equal(result.data.Command.RequestType, 'ProfileList');
+  assert.equal((await ack({ ProfileList: [{ PayloadIdentifier: mailProfile.PayloadIdentifier }] })).data, null);
+  const installed = (await api('GET', device, null, admin)).data;
+  assert.equal(installed.commands.find(command => command.id === setup.data.commandID).state, 'acknowledged');
+  assert.equal(installed.profiles[0].PayloadIdentifier, mailProfile.PayloadIdentifier);
 
   const outlookProfile = 'com.velox.mdm.outlook.work';
   const outlookClip = {
