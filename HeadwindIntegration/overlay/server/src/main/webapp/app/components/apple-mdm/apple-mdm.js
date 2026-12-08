@@ -123,6 +123,10 @@
             action('configureApp', 'Send managed app configuration', { fields: [
                 bundle, { name: 'configuration', label: 'Configuration JSON', type: 'json' }
             ] }),
+            action('setupCompanyMail', 'Set up company email', {
+                companyMail: true, profileReceipt: true,
+                fields: [{ name: 'email', label: 'Microsoft 365 work email', type: 'email' }]
+            }),
             action('passcode', 'Set passcode policy', { fields: [
                 { name: 'minLength', label: 'Minimum length', type: 'number', optional: true },
                 flag('alphanumeric', 'Require letters and numbers'), flag('allowSimple', 'Allow simple passcodes'),
@@ -151,10 +155,6 @@
             action('installProfile', 'Install a configuration profile', { fields: [
                 { name: 'profile', label: 'XML from the .mobileconfig file', type: 'textarea' }
             ] }),
-            action('setupCompanyMail', 'Set up company email', {
-                companyMail: true, profileReceipt: true,
-                fields: [{ name: 'email', label: 'Microsoft 365 work email', type: 'email' }]
-            }),
             action('removeProfile', 'Remove a configuration profile', { fields: [text('identifier', 'Profile identifier')] }),
             action('clearPasscode', 'Clear passcode', {
                 danger: true, deviceConfirmation: 'Removes the device passcode.'
@@ -451,7 +451,7 @@
         vm.commandOptions = function () {
             return vm.isSimulator() ? simulatorActions : vm.actions.filter(function (item) {
                 return (!item.appLicensing || vm.device.appLicensing) && (!item.declarativeApp || vm.device.declarativeAppsAvailable) &&
-                    (!item.companyMail || vm.device.companyMailAvailable === true);
+                    (!item.companyMail || vm.device.companyMailAvailable !== false);
             });
         };
         vm.available = function (item) {
@@ -461,7 +461,7 @@
                 (!item.supervised || vm.device.supervised === true) &&
                 (!item.appLicensing || vm.device.appLicensing && vm.device.inventory && vm.device.inventory.SerialNumber) &&
                 (!item.declarativeApp || vm.device.declarativeAppsAvailable) &&
-                (!item.companyMail || vm.device.companyMailAvailable === true) &&
+                (!item.companyMail || vm.device.companyMailAvailable !== false) &&
                 (!item.appSettings || vm.supportsAppSettings());
         };
         vm.availableCommandGroups = function () {
@@ -1168,7 +1168,12 @@
                 }
                 var route = selected.value === 'revoke' ? '/revoke' :
                     selected.value === 'installAgent' ? '/install-agent' : '/commands';
-                return api('POST', 'devices/' + id + route, payload).then(function (receipt) {
+                var body = payload;
+                if (selected.companyMail && vm.device.companyMailAvailable !== true) {
+                    route = '/company-mail';
+                    body = { email: payload.email };
+                }
+                return api('POST', 'devices/' + id + route, body).then(function (receipt) {
                     if (closed || !vm.device || vm.device.deviceID !== id) return;
                     if ((selected.deviceConfirmation || selected.profileReceipt) && receipt.commandID) {
                         vm.actionReceipt = { id: receipt.commandID, label: selected.label, profile: selected.profileReceipt === true };

@@ -32,6 +32,8 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
 import java.util.Base64;
 import java.util.Collections;
@@ -49,6 +51,9 @@ public class AppleMdmResource {
     private static final int LIMIT = 768 * 1024;
     private static final String UUID = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
     private static final Pattern DEVICE = Pattern.compile("devices/" + UUID);
+    private static final Pattern COMPANY_MAIL_ROUTE = Pattern.compile("devices/" + UUID + "/company-mail");
+    private static final Pattern WORK_EMAIL = Pattern.compile("[^\\s@]+@[^\\s@]+\\.[^\\s@]+",
+            Pattern.UNICODE_CHARACTER_CLASS);
     private static final Pattern POST_ROUTE = Pattern.compile(
             "app-store/search|policies|policies/" + UUID + "/(retry|remove)|invites|byod/invites|ade/(devices|assign|unassign)|devices/" + UUID + "/(commands|messages|revoke|install-agent|reauthorize)");
     private static final Pattern PUT_ROUTE = Pattern.compile("policies/" + UUID + "|devices/" + UUID + "/(content|work-apps|software-update|work-mail)");
@@ -119,7 +124,7 @@ public class AppleMdmResource {
     @Path("{route: .+}")
     @Consumes(MediaType.APPLICATION_JSON)
     public Response post(@PathParam("route") String route, @HeaderParam("X-Apple-MDM-Admin") String header, InputStream input) {
-        return forward("POST", route, input, header, POST_ROUTE.matcher(route).matches());
+        return forward("POST", route, input, header, POST_ROUTE.matcher(route).matches() || COMPANY_MAIL_ROUTE.matcher(route).matches());
     }
 
     @PUT
@@ -166,6 +171,14 @@ public class AppleMdmResource {
             }
             byte[] request = input == null ? null : readLimited(input, LIMIT);
             if (request != null && request.length > LIMIT) return error(413, "The request is too large.");
+            if ("POST".equals(method) && COMPANY_MAIL_ROUTE.matcher(route).matches()) {
+                try {
+                    request = companyMailRequest(request);
+                } catch (IOException | IllegalArgumentException e) {
+                    return error(400, "Enter a Microsoft 365 work email address.");
+                }
+                route = route.substring(0, route.lastIndexOf('/')) + "/commands";
+            }
             connection = (HttpsURLConnection) origin.resolve("/api/admin/" + route).toURL().openConnection();
             connection.setConnectTimeout(Math.min(timeout, 5000));
             connection.setReadTimeout(route.startsWith("ade/") ? 50000 : timeout);
@@ -211,6 +224,53 @@ public class AppleMdmResource {
             return error(502, "The Apple management service is unavailable.");
         } finally {
             if (connection != null) connection.disconnect();
+        }
+    }
+
+    // Older Apple backends already accept an InstallProfile command on this route.
+    private static byte[] companyMailRequest(byte[] request) throws IOException {
+        JsonNode fields = request == null ? null : JSON.readTree(request);
+        if (fields == null || !fields.isObject() || fields.size() != 1 || !fields.path("email").isTextual()) {
+            throw new IllegalArgumentException("Expected an email field.");
+        }
+        String email = fields.get("email").textValue().trim();
+        if (email.length() > 254 || !WORK_EMAIL.matcher(email).matches() || email.matches("(?s).*[\\x00-\\x1f\\uFFFE\\uFFFF].*")) {
+            throw new IllegalArgumentException("Invalid email.");
+        }
+        String id = "com.velox.mdm.company-mail." + mailboxSuffix(email);
+        String address = email.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;");
+        String title = "Company Mail (" + address + ")";
+        String profile = "<?xml version=\"1.0\" encoding=\"UTF-8\"?><plist version=\"1.0\"><dict>"
+                + profileMetadata("Configuration", id, title)
+                + "<key>PayloadContent</key><array><dict>"
+                + profileMetadata("com.apple.eas.account", id + ".settings", title)
+                + "<key>Host</key><string>outlook.office365.com</string>"
+                + "<key>EmailAddress</key><string>" + address + "</string>"
+                + "<key>UserName</key><string>" + address + "</string>"
+                + "<key>SSL</key><true/><key>OAuth</key><true/>"
+                + "<key>MailNumberOfPastDaysToSync</key><integer>7</integer><key>EnableMail</key><true/>"
+                + "<key>EnableCalendars</key><false/><key>EnableContacts</key><false/>"
+                + "<key>EnableNotes</key><false/><key>EnableReminders</key><false/>"
+                + "</dict></array></dict></plist>";
+        return JSON.writeValueAsBytes(JSON.createObjectNode().put("action", "installProfile").put("profile", profile));
+    }
+
+    private static String profileMetadata(String type, String id, String title) {
+        return "<key>PayloadType</key><string>" + type + "</string>"
+                + "<key>PayloadIdentifier</key><string>" + id + "</string>"
+                + "<key>PayloadDisplayName</key><string>" + title + "</string>"
+                + "<key>PayloadUUID</key><string>" + java.util.UUID.randomUUID().toString().toUpperCase(Locale.ROOT) + "</string>"
+                + "<key>PayloadVersion</key><integer>1</integer>";
+    }
+
+    private static String mailboxSuffix(String email) {
+        try {
+            byte[] digest = MessageDigest.getInstance("SHA-256").digest(email.toLowerCase(Locale.ROOT).getBytes(StandardCharsets.UTF_8));
+            StringBuilder suffix = new StringBuilder(24);
+            for (int i = 0; i < 12; i++) suffix.append(String.format(Locale.ROOT, "%02x", digest[i]));
+            return suffix.toString();
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException("SHA-256 is unavailable.", e);
         }
     }
 
